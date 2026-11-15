@@ -70,7 +70,10 @@ impl OverrideCallbacks {
 impl ParseCallbacks for OverrideCallbacks {
     fn int_macro(&self, name: &str, _value: i64) -> Option<IntKind> {
         match name {
-            "SPDK_CACHE_LINE_SIZE" => Some(Custom {
+            "SPDK_CACHE_LINE_SIZE"
+            | "SPDK_MEMPOOL_ALIGN"
+            | "SPDK_MEMPOOL_DEFAULT_CACHE_SIZE"
+            | "SPDK_MAX_MEMPOOL_NAME_LEN" => Some(Custom {
                 name: "usize",
                 is_signed: false,
             }),
