@@ -53,6 +53,11 @@
 #include "spdk/scsi_spec.h"
 #endif
 
+#if defined(CARGO_FEATURE_UBLK)
+#include "spdk/ublk.h"
+#include "ublk/ublk_internal.h"
+#endif
+
 #if defined(CARGO_FEATURE_BDEV)
 /**
  * Return the status of a BDev I/O.

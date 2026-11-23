@@ -50,6 +50,11 @@ impl CpuSet {
         self.0.as_ptr()
     }
 
+    /// Returns a C string representation of the CPU set.
+    pub(crate) fn as_c_str(&self) -> &CStr {
+        unsafe { CStr::from_ptr(spdk_cpuset_fmt(self.0.as_ptr())) }
+    }
+
     /// Set or clear the CPU state in the set.
     pub fn set_cpu(&mut self, cpu: u32, enable: bool) {
         unsafe {
@@ -86,7 +91,7 @@ impl Default for CpuSet {
 
 impl Display for CpuSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let s = unsafe { CStr::from_ptr(spdk_cpuset_fmt(self.0.as_ptr())) };
+        let s = self.as_c_str();
 
         write!(f, "0x{}", s.to_string_lossy().as_ref())
     }
