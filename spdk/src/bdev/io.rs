@@ -20,7 +20,7 @@ use crate::scsi::ScsiStatus;
 /// # Notes
 ///
 /// These are mapped directly to the corresponding [`spdk_bdev_io_type`] values.
-#[derive(Copy, Clone, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum IoType {
     Invalid,
     Read,

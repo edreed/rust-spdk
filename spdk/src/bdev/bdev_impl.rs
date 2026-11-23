@@ -18,7 +18,10 @@ use spdk_sys::{
 
 use crate::{
     Result, Uuid,
-    bdev::{AsRawBDev, BDev, DifCheckFlag, DifPiFormat, DifType, IoError, IoType, Owned, OwnedOps},
+    bdev::{
+        AsRawBDev, BDev, DifCheckFlag, DifPiFormat, DifType, IoError, IoType, Owned, OwnedBy,
+        OwnedOps,
+    },
     errors::Errno,
     thread::{self, Promise, Promissory},
     to_result,
@@ -180,6 +183,12 @@ where
                 Poll::Pending
             })
             .await
+    }
+
+    /// Borrows this BDev implementation as a [`BDev`] object that is owned by the implementation.
+    pub fn as_bdev(&self) -> BDev<OwnedBy<'_, Self>> {
+        // SAFETY: A BDev implementation logically owns itself.
+        unsafe { BDev::with_owner(self, addr_of!(self.bdev) as *mut _) }
     }
 
     /// Consumes the boxed instance and returns a [`BDev<Owned>`] instance that owns the BDev.
@@ -364,7 +373,10 @@ where
     write_cache_present: bool,
     physical_block_size: u32,
     buffer_alignment: u8,
+    write_unit_size: u32,
     optimal_io_boundary: u32,
+    split_on_write_unit: bool,
+    split_on_optimal_io_boundary: bool,
     metadata_size: Option<u32>,
     is_metadata_interleaved: bool,
     dif_type: DifType,
@@ -397,7 +409,10 @@ where
             write_cache_present: false,
             physical_block_size: 0,
             buffer_alignment: 0,
+            write_unit_size: 1,
             optimal_io_boundary: 0,
+            split_on_write_unit: false,
+            split_on_optimal_io_boundary: false,
             metadata_size: None,
             is_metadata_interleaved: false,
             dif_type: DifType::Disabled,
@@ -437,6 +452,10 @@ where
         bdev.phys_blocklen = self.physical_block_size;
         bdev.required_alignment = self.buffer_alignment;
         bdev.optimal_io_boundary = self.optimal_io_boundary;
+        bdev.__bindgen_anon_1
+            .set_split_on_write_unit(self.split_on_write_unit as u32);
+        bdev.__bindgen_anon_1
+            .set_split_on_optimal_io_boundary(self.split_on_optimal_io_boundary as u32);
         bdev.md_len = self.metadata_size.unwrap_or(0);
         bdev.__bindgen_anon_1
             .set_md_interleave(self.is_metadata_interleaved as u32);
@@ -484,11 +503,57 @@ where
         self
     }
 
+    /// Sets the number of blocks required for a write.
+    ///
+    /// If not explicitly specified, the write unit size is assumed to be one block.
+    pub fn with_write_unit_size(mut self, size: u32) -> Self {
+        self.write_unit_size = size;
+        self
+    }
+
+    /// Specifies whether I/O should be split on the write unit size.
+    ///
+    /// If set to `true`, [`Write`] I/O will be split on the write unit size before submission to the
+    /// BDev. This setting takes precedence over the [`with_split_on_optimal_io_boundary`] setting.
+    ///
+    /// # Note
+    ///
+    /// This setting does not force splitting of [`Unmap`], [`WriteZeros`]  or [`Flush`] I/O.
+    ///
+    /// [`Write`]: crate::bdev::IoType::Write
+    /// [`Unmap`]: crate::bdev::IoType::Unmap
+    /// [`WriteZeros`]: crate::bdev::IoType::WriteZeros
+    /// [`Flush`]: crate::bdev::IoType::Flush
+    /// [`with_split_on_optimal_io_boundary`]: Self::with_split_on_optimal_io_boundary
+    pub fn with_split_on_write_unit(mut self, split: bool) -> Self {
+        self.split_on_write_unit = split;
+        self
+    }
+
     /// Set the new `BDev`'s optimal I/O boundary in number of blocks.
     ///
     /// If not explicitly specified, no boundary is assumed.
     pub fn with_optimal_io_boundary(mut self, boundary: u32) -> Self {
         self.optimal_io_boundary = boundary;
+        self
+    }
+
+    /// Specifies whether I/O should be split on the optimal I/O boundary.
+    ///
+    /// If set to `true`, [`Read`] and [`Write`] I/O will be split on the optimal I/O boundary
+    /// before submission to the BDev.
+    ///
+    /// # Note
+    ///
+    /// This setting does not force splitting of [`Unmap`], [`WriteZeros`]  or [`Flush`] I/O.
+    ///
+    /// [`Read`]: crate::bdev::IoType::Read
+    /// [`Write`]: crate::bdev::IoType::Write
+    /// [`Unmap`]: crate::bdev::IoType::Unmap
+    /// [`WriteZeros`]: crate::bdev::IoType::WriteZeros
+    /// [`Flush`]: crate::bdev::IoType::Flush
+    pub fn with_split_on_optimal_io_boundary(mut self, split: bool) -> Self {
+        self.split_on_optimal_io_boundary = split;
         self
     }
 

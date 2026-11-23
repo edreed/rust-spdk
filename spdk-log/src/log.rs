@@ -424,6 +424,7 @@ macro_rules! log_enabled {
 macro_rules! log {
     ($lvl:expr, $fmt:expr) => {
         if $crate::log_enabled!($lvl) {
+            #[cold]
             $crate::log::__log(
                 $lvl,
                 ::std::panic::Location::caller(),
@@ -432,6 +433,7 @@ macro_rules! log {
     };
     ($lvl:expr, $fmt:expr, $($args:tt)*) => {
         if $crate::log_enabled!($lvl) {
+            #[cold]
             $crate::log::__log(
                 $lvl,
                 ::std::panic::Location::caller(),
@@ -440,6 +442,7 @@ macro_rules! log {
     };
     (component: $comp:path, $lvl:expr, $fmt:expr) => {
         if $crate::log_enabled!(component: $comp, $lvl) {
+            #[cold]
             $crate::log::__log(
                 $lvl,
                 ::std::panic::Location::caller(),
@@ -448,6 +451,7 @@ macro_rules! log {
     };
     (component: $comp:path, $lvl:expr, $fmt:expr, $($args:tt)*) => {
         if $crate::log_enabled!(component: $comp, $lvl) {
+            #[cold]
             $crate::log::__log(
                 $lvl,
                 ::std::panic::Location::caller(),

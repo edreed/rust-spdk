@@ -1,20 +1,26 @@
 use std::{
-    ffi::CStr,
-    fmt::Display,
+    ffi::{CStr, CString},
+    fmt::{self, Debug, Display, Formatter},
     mem::transmute,
     ops::{BitAndAssign, BitOrAssign, BitXorAssign, Not},
     ptr::NonNull,
+    str::FromStr,
 };
 
+use serde::{Deserialize, Serialize, de::Visitor};
 use spdk_sys::{
     spdk_cpuset, spdk_cpuset_alloc, spdk_cpuset_and, spdk_cpuset_copy, spdk_cpuset_count,
     spdk_cpuset_equal, spdk_cpuset_fmt, spdk_cpuset_free, spdk_cpuset_negate, spdk_cpuset_or,
-    spdk_cpuset_set_cpu, spdk_cpuset_xor, spdk_cpuset_zero, spdk_env_get_cpuset,
+    spdk_cpuset_parse, spdk_cpuset_set_cpu, spdk_cpuset_xor, spdk_cpuset_zero, spdk_env_get_cpuset,
 };
+
+use crate::errors::{EINVAL, Errno};
 
 /// A bit mask of CPU cores.
 #[repr(transparent)]
 pub struct CpuSet(NonNull<spdk_cpuset>);
+
+unsafe impl Send for CpuSet {}
 
 impl CpuSet {
     /// Creates a new [`CpuSet`] with the bit for each dedicated CPU core of this application is set
@@ -90,10 +96,18 @@ impl Default for CpuSet {
 }
 
 impl Display for CpuSet {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let s = self.as_c_str();
 
         write!(f, "0x{}", s.to_string_lossy().as_ref())
+    }
+}
+
+impl Debug for CpuSet {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("CpuSet")
+            .field(&format_args!("0x{}", self.as_c_str().to_string_lossy()))
+            .finish()
     }
 }
 
@@ -117,24 +131,24 @@ impl Clone for CpuSet {
     }
 }
 
-impl BitAndAssign for CpuSet {
-    fn bitand_assign(&mut self, rhs: Self) {
+impl BitAndAssign<&CpuSet> for CpuSet {
+    fn bitand_assign(&mut self, rhs: &Self) {
         unsafe {
             spdk_cpuset_and(self.0.as_ptr(), rhs.0.as_ptr());
         }
     }
 }
 
-impl BitOrAssign for CpuSet {
-    fn bitor_assign(&mut self, rhs: Self) {
+impl BitOrAssign<&CpuSet> for CpuSet {
+    fn bitor_assign(&mut self, rhs: &Self) {
         unsafe {
             spdk_cpuset_or(self.0.as_ptr(), rhs.0.as_ptr());
         }
     }
 }
 
-impl BitXorAssign for CpuSet {
-    fn bitxor_assign(&mut self, rhs: Self) {
+impl BitXorAssign<&CpuSet> for CpuSet {
+    fn bitxor_assign(&mut self, rhs: &Self) {
         unsafe {
             spdk_cpuset_xor(self.0.as_ptr(), rhs.0.as_ptr());
         }
@@ -152,5 +166,58 @@ impl Not for CpuSet {
         }
 
         neg
+    }
+}
+
+impl FromStr for CpuSet {
+    type Err = Errno;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let mut cpu_set = CpuSet::empty();
+        let mask = CString::new(s).map_err(|_| EINVAL)?;
+
+        unsafe {
+            if spdk_cpuset_parse(cpu_set.as_mut_ptr(), mask.as_ptr()) < 0 {
+                return Err(EINVAL);
+            }
+        }
+
+        Ok(cpu_set)
+    }
+}
+
+impl Serialize for CpuSet {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_c_str().to_str().expect("valid UTF-8"))
+    }
+}
+
+struct CpuSetVisitor;
+
+impl<'de> Visitor<'de> for CpuSetVisitor {
+    type Value = CpuSet;
+
+    fn expecting(&self, formatter: &mut Formatter) -> fmt::Result {
+        formatter.write_str("expecting a valid UUID string")
+    }
+
+    fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        v.parse()
+            .map_err(|e| E::custom(format!("unable to parse CPU mask string: {}", e)))
+    }
+}
+
+impl<'de> Deserialize<'de> for CpuSet {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_str(CpuSetVisitor)
     }
 }
