@@ -1,0 +1,10 @@
+[package]
+name = "spdk-log"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pastey = "0.2.3"
+spdk-sys = {version = "0.1.0", path = "../spdk-sys"}
+static_assertions = "1.1.0"
+static_init = "1.0.4"

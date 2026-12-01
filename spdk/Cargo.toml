@@ -15,6 +15,7 @@ futures = "0.3.34"
 libc = "0.2.191"
 lazy-regex = "3.6.2"
 serde = { version = "1.0.229", features = ["derive"] }
+spdk-log = { version = "0.1.0", path = "../spdk-log" }
 spdk-macros = { version = "0.1.0", path = "../spdk-macros" }
 spdk-sys = { version = "0.1.0", path = "../spdk-sys" }
 static_init = "1.0.4"
@@ -26,6 +27,7 @@ bitflags = "2.13.2"
 lock_api = "0.5.0"
 event-listener = "5.4.2"
 document-features = "0.2.12"
+pastey = "0.2.3"
 
 [dev-dependencies]
 laboratory = "2.0.0"

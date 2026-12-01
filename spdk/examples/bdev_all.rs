@@ -1,8 +1,8 @@
 use std::ffi::CStr;
 
 use spdk::{
-    bdev::MallocBuilder,
-    bdev::{self, BDev, Owned},
+    bdev::{self, BDev, MallocBuilder, Owned},
+    log::notice,
 };
 
 const NUM_BLOCKS: u64 = 16536;
@@ -27,7 +27,7 @@ async fn main() {
     let bdevs = bdev::all();
 
     bdevs.for_each(|bdev| {
-        println!(
+        notice!(
             "Found \"{}\" {}",
             bdev.name().to_string_lossy(),
             bdev.product_name().to_string_lossy()

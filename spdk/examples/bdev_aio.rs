@@ -4,7 +4,7 @@ use std::{
     io::{Read, Write},
 };
 
-use spdk::{bdev, dma, thread};
+use spdk::{bdev, dma, log::notice, thread};
 
 const BDEV_NAME: &CStr = c"Aio0";
 const FILENAME: &str = "/tmp/aio0.img";
@@ -49,7 +49,7 @@ async fn main() {
         let layout = desc.device().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
-        println!("Writing \"{}\" to {}...", DATA, devname);
+        notice!("Writing \"{}\" to {}...", DATA, devname);
 
         write!(buf.cursor_mut(), "{}", DATA).unwrap();
 
@@ -68,7 +68,7 @@ async fn main() {
 
         assert_eq!(read_data.as_str(), DATA);
 
-        println!("Read \"{}\" from {}.", read_data, devname);
+        notice!("Read \"{}\" from {}.", read_data, devname);
     })
     .await;
 

@@ -77,6 +77,18 @@ impl ParseCallbacks for OverrideCallbacks {
             _ => None,
         }
     }
+
+    fn add_derives(&self, _info: &bindgen::callbacks::DeriveInfo<'_>) -> Vec<String> {
+        match _info.name {
+            "spdk_log_level" => vec![
+                "PartialEq".into(),
+                "Eq".into(),
+                "PartialOrd".into(),
+                "Ord".into(),
+            ],
+            _ => vec![],
+        }
+    }
 }
 
 /// An enumeration of [`bindgen::Builder`] options.
@@ -247,6 +259,7 @@ const ALL_FEATURES: [Feature; 13] = [
             AllowFunction("spdk_.*"),
             AllowType("spdk_.*"),
             AllowVar("SPDK_.*"),
+            RustifiedEnum("spdk_log_level"),
         ]
         .as_slice(),
     ),
