@@ -37,3 +37,4 @@ build_example reactor
 build_example runtime
 build_example sleep
 build_example thread
+build_example ublk --features="bdev-malloc,ublk"
