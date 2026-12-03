@@ -69,7 +69,10 @@ impl BDevOps for NullRs {
 struct NullRsModule;
 
 impl ModuleOps for NullRsModule {
-    type BDev<'bdev> = NullRs;
+    type BDev<'bdev, 'io>
+        = NullRs
+    where
+        'bdev: 'io;
 }
 
 /// A program that creates and writes to the NullRs block device.

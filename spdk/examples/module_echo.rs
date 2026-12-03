@@ -176,7 +176,10 @@ impl BDevOps for Echo<'_> {
 struct EchoModule;
 
 impl ModuleOps for EchoModule {
-    type BDev<'io> = Echo<'io>;
+    type BDev<'bdev, 'io>
+        = Echo<'io>
+    where
+        'bdev: 'io;
 
     async fn init(&self) {
         task::yield_now().await;

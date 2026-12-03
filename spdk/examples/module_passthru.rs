@@ -131,7 +131,10 @@ impl PassthruRsModule {
 }
 
 impl ModuleOps for PassthruRsModule {
-    type BDev<'bdev> = PassthruRs<'bdev>;
+    type BDev<'bdev, 'io>
+        = PassthruRs<'bdev>
+    where
+        'bdev: 'io;
 
     async fn examine_disk<'a>(&self, bdev: BDev<bdev::OwnedBy<'a, Examiner<Self>>>) {
         // The following delay works around a race condition with the lvol VBDev. It opens a
