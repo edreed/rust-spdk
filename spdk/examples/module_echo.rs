@@ -10,15 +10,18 @@ use std::{
 
 use futures::future::join;
 use spdk::{
-    bdev::{BDev, IoType, Owned},
-    bdev::{BDevImpl, BDevOps, IoChannelImpl, IoRequest, ModuleOps},
+    bdev::{BDev, BDevImpl, BDevOps, IoChannelImpl, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::{ENOTSUP, Errno},
+    log::{debug, info, notice},
     runtime::reactors,
     sync::{Condvar, SpinLock},
     task::{self},
     thread,
 };
+use spdk_log::register_component;
+
+register_component!(bdev_echo);
 
 /// Implements the Echo block device.
 #[derive(Default)]
@@ -47,11 +50,18 @@ impl<'io> Echo<'io> {
         let offset_blocks = io.offset_blocks();
         let dst_buf = io.buffers_mut();
 
+        debug!(
+            bdev_echo,
+            "Handling read from block {offset_blocks} into buffer of {} bytes",
+            dst_buf[0].len()
+        );
+
         if offset_blocks == 0 {
             // Some Virtual BDevs read the first block to inspect
             // partition or other metadata to determine whether
             // to claim the device. We simply return a block of
             // zeros to prevent this BDev from claiming the device.
+            debug!(bdev_echo, "Completing read of block 0 with zeros");
             dst_buf[0].fill(0);
 
             return Ok(());
@@ -60,6 +70,11 @@ impl<'io> Echo<'io> {
         self.reader
             .wait_on_mutex(&self.src_buf, |src_buf| {
                 if let Some(src_buf) = src_buf.take() {
+                    debug!(
+                        bdev_echo,
+                        "Completing read of block {offset_blocks} from write of {} bytes",
+                        src_buf[0].len()
+                    );
                     dst_buf[0].copy_from_slice(&src_buf[0]);
                     return ControlFlow::Break(());
                 }
@@ -79,6 +94,13 @@ impl<'io> Echo<'io> {
         _channel: &IoChannelImpl<()>,
         io: &'io mut IoRequest<()>,
     ) -> spdk::Result<()> {
+        debug!(
+            bdev_echo,
+            "Handling write from block {} into buffer of {} bytes",
+            io.offset_blocks(),
+            io.buffers()[0].len()
+        );
+
         self.writer
             .wait_on_mutex(&self.src_buf, |src_buf| {
                 if src_buf.is_some() {
@@ -102,6 +124,13 @@ impl<'io> Echo<'io> {
                 ControlFlow::Break(())
             })
             .await;
+
+        debug!(
+            bdev_echo,
+            "Completed write from block {} into buffer of {} bytes",
+            io.offset_blocks(),
+            io.buffers()[0].len()
+        );
 
         Ok(())
     }
@@ -151,12 +180,12 @@ impl ModuleOps for EchoModule {
 
     async fn init(&self) {
         task::yield_now().await;
-        println!("Echo module initialized.");
+        info!(bdev_echo, "Echo module initialized.");
     }
 
     async fn fini(&self) {
         task::yield_now().await;
-        println!("Echo module finalized.");
+        info!(bdev_echo, "Echo module finalized.");
     }
 }
 
@@ -179,14 +208,14 @@ async fn main() {
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
         for i in 0..10 {
-            println!("Writing \"Hello {}\"...", i);
+            notice!("Writing \"Hello {}\"...", i);
 
-            write!(buf.cursor_mut(), "Hello {}", i).unwrap();
+            write!(buf.cursor_mut(), "Hello {}\0", i).unwrap();
 
             writer_ch.write_blocks_at(&writer, &buf, 1).await.unwrap();
         }
 
-        println!("Write complete.");
+        notice!("Write complete.");
     })
     .unwrap();
 
@@ -206,10 +235,13 @@ async fn main() {
 
             let _ = buf.cursor().read_until(b'\0', &mut read_data).unwrap();
 
-            println!("Read \"{}\"", String::from_utf8(read_data).unwrap())
+            notice!(
+                "Read \"{}\"...",
+                String::from_utf8(read_data).unwrap().trim_matches('\0')
+            );
         }
 
-        println!("Read complete.");
+        notice!("Read complete.");
     })
     .unwrap();
 

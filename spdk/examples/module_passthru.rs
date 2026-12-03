@@ -12,15 +12,13 @@ use std::{
 
 use spdk::{
     bdev::{
-        self, AsRawBDev, BDev, ClaimType, Descriptor, EventHandler, EventType, IoChannel, IoError,
-        IoResult, IoType, Owned,
-    },
-    bdev::{
-        BDevImpl, BDevOps, Examiner, IoChannelImpl, IoRequest, MallocBuilder, ModuleInstance,
-        ModuleOps,
+        self, AsRawBDev, BDev, BDevImpl, BDevOps, ClaimType, Descriptor, EventHandler, EventType,
+        Examiner, IoChannel, IoChannelImpl, IoError, IoRequest, IoResult, IoType, MallocBuilder,
+        ModuleInstance, ModuleOps, Owned,
     },
     dma::{self},
     errors::{EINVAL, ENODEV, ENOTSUP},
+    log::notice,
     thread::{self, App, ThreadCell},
     time::sleep,
 };
@@ -347,7 +345,7 @@ async fn main() {
         let layout = passthru_desc.device().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
-        println!("Writing \"{}\" to {}...", DATA, devname.to_string_lossy());
+        notice!("Writing \"{}\" to {}...", DATA, devname.to_string_lossy());
 
         write!(buf.cursor_mut(), "{}", DATA).unwrap();
 
@@ -383,7 +381,7 @@ async fn main() {
 
         assert_eq!(read_data.as_str(), DATA);
 
-        println!("Read \"{}\" from {}.", read_data, devname.to_string_lossy());
+        notice!("Read \"{}\" from {}.", read_data, devname.to_string_lossy());
     })
     .await;
 

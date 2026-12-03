@@ -1,6 +1,7 @@
 #include "spdk/cpuset.h"
 #include "spdk/env.h"
 #include "spdk/event.h"
+#include "spdk/log.h"
 #include "spdk/thread.h"
 #include "spdk/util.h"
 #include "spdk/uuid.h"

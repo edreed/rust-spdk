@@ -42,6 +42,7 @@ pub mod dma;
 pub mod env;
 pub mod errors;
 pub mod json;
+pub mod log;
 pub mod net;
 pub mod nvme;
 pub mod nvmf;
