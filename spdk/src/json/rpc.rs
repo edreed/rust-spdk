@@ -154,6 +154,7 @@ impl<'ser> Serializer<'ser, Request> {
 /// return a [`std::result::Result`] and therefore cannot fail.
 ///
 /// [`jsonrpc`]: crate::jsonrpc
+#[doc(hidden)]
 #[derive(Debug)]
 pub enum Infallible {}
 
@@ -206,6 +207,7 @@ const NO_PARAMS: [spdk_json_val; 2] = [
 /// invoke its implementation through the [`rpc_call`] function.
 ///
 /// [`jsonrpc`]: crate::jsonrpc
+#[doc(hidden)]
 #[allow(private_bounds)]
 pub trait RpcCall<'call>: Deserialize<'call> {
     /// The result of the RPC [`invoke`] method.
@@ -248,6 +250,7 @@ pub trait RpcCall<'call>: Deserialize<'call> {
 /// the request (i.e. until `spdk_jsonrpc_end_result` is called).
 ///
 /// [`jsonrpc`]: crate::jsonrpc
+#[doc(hidden)]
 pub unsafe extern "C" fn rpc_call<'call, T>(
     request: *mut spdk_jsonrpc_request,
     params: *const spdk_json_val,
