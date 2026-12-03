@@ -14,6 +14,7 @@ use crate::{
 /// Only one instance of the target can exist at a time. A target started via JSON-RPC cannot be
 /// configured or stopped programmatically. However, a target started programatically can have disks
 /// attached or detached via JSON-RPC.
+#[non_exhaustive]
 pub struct Target;
 
 impl Target {
@@ -50,7 +51,7 @@ impl Target {
     /// # Panics
     ///
     /// Panics if called from an SPDK thread other than the application thread.
-    pub async fn stop(&mut self) -> Result<()> {
+    pub async fn stop(self) -> Result<()> {
         assert!(
             thread::is_application(),
             "The ublk target can only be stopped from the application thread."
