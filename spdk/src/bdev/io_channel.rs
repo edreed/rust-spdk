@@ -232,17 +232,13 @@ impl IoChannel {
     }
 
     /// Resets the block device zone.
-    pub async fn reset_zone<'a, E>(
-        &'a self,
-        desc: &'a Descriptor<'a, E>,
-        zone_id: u64,
-    ) -> IoResult<()>
+    pub async fn reset_zone<'a, E>(&self, desc: &'a Descriptor<'a, E>, zone_id: u64) -> IoResult<()>
     where
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a mut Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&mut Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -309,7 +305,7 @@ impl IoChannel {
 
     /// Writes the data in the slice of buffers to the block device at the specified byte offset.
     pub async fn write_vectored_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         bufs: &'a B,
         offset: u64,
@@ -321,7 +317,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a B)>,
             |this, p| {
                 let bufs = bufs.as_ref();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
@@ -353,7 +349,7 @@ impl IoChannel {
     ///
     /// The buffer length must be a multiple of the block size of the device.
     pub async fn write_blocks_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         buf: &'a B,
         offset_blocks: u64,
@@ -364,7 +360,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a B)>,
             |this, p| {
                 let buf = buf.as_ref();
                 let logical_block_size = desc.bdev().logical_block_size() as usize;
@@ -399,7 +395,7 @@ impl IoChannel {
 
     /// Writes the data in the slice of buffers to the block device at the specified block offset.
     pub async fn write_vectored_blocks_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         bufs: &'a B,
         offset_blocks: u64,
@@ -411,7 +407,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a B)>,
             |this, p| {
                 let bufs = bufs.as_ref();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
@@ -441,7 +437,7 @@ impl IoChannel {
 
     /// Writes zeroes to the block device at the specified byte offset.
     pub async fn write_zeroes_at<'a, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         offset: u64,
         len: u64,
@@ -451,7 +447,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -478,7 +474,7 @@ impl IoChannel {
 
     /// Writes zeroes to the block device at the specified block offset.
     pub async fn write_zeroes_blocks_at<'a, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         offset_blocks: u64,
         num_blocks: u64,
@@ -488,7 +484,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -515,7 +511,7 @@ impl IoChannel {
 
     /// Reads data from the block device at the specified byte offset into the buffer.
     pub async fn read_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         buf: &'a mut B,
         offset: u64,
@@ -526,7 +522,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -554,7 +550,7 @@ impl IoChannel {
 
     /// Reads data from the block device at the specified byte offset into the slice of buffers.
     pub async fn read_vectored_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         bufs: &'a mut B,
         offset: u64,
@@ -566,7 +562,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
             |this, p| {
                 let bufs = bufs.as_mut();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
@@ -598,7 +594,7 @@ impl IoChannel {
     ///
     /// The buffer must be a multiple of the block size of the device.
     pub async fn read_blocks_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         buf: &'a mut B,
         offset_blocks: u64,
@@ -609,7 +605,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
             |this, p| {
                 let buf = buf.as_mut();
                 let logical_block_size = desc.bdev().logical_block_size() as usize;
@@ -644,7 +640,7 @@ impl IoChannel {
 
     /// Reads data from the block device at the specified block offset into the slice of buffers.
     pub async fn read_vectored_blocks_at<'a, B, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         bufs: &'a mut B,
         offset_blocks: u64,
@@ -656,7 +652,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
             |this, p| {
                 let bufs = bufs.as_mut();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
@@ -686,7 +682,7 @@ impl IoChannel {
 
     /// Copies blocks from the source block offset to the destination block offset.
     pub async fn copy_blocks<'a, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         src_offset_blocks: u64,
         dst_offset_blocks: u64,
@@ -697,7 +693,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -725,7 +721,7 @@ impl IoChannel {
 
     /// Notifies the block device that the specified range of bytes is no longer valid.
     pub async fn unmap<'a, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         offset: u64,
         len: u64,
@@ -735,7 +731,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -762,7 +758,7 @@ impl IoChannel {
 
     /// Notifies the block device that the specified range of blocks is no longer valid.
     pub async fn unmap_blocks<'a, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         offset_blocks: u64,
         num_blocks: u64,
@@ -772,7 +768,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -802,7 +798,7 @@ impl IoChannel {
     /// For devices with volatile cache, data is not guaranteed to be persistent until the
     /// completion of the flush operation.
     pub async fn flush<'a, E>(
-        &'a self,
+        &self,
         desc: &'a Descriptor<'a, E>,
         offset: u64,
         len: u64,
@@ -812,7 +808,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -838,13 +834,13 @@ impl IoChannel {
     }
 
     /// Resets the block device.
-    pub async fn reset<'a, E>(&'a self, desc: &'a Descriptor<'a, E>) -> IoResult<()>
+    pub async fn reset<'a, E>(&self, desc: &'a Descriptor<'a, E>) -> IoResult<()>
     where
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a Self, &'a Descriptor<'a, E>)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>)>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
