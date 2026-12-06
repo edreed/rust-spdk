@@ -25,10 +25,10 @@ run_example() {
 }
 
 verify_jsonrpc() {
-    local JSONRPC="${GITROOT}/target/debug/examples/jsonrpc"
+    local JSONRPC="${GITROOT}/target/${BUILD_PROFILE}/examples/jsonrpc"
 
     print_banner_minor 'Building "jsonrpc" application'
-    cargo build --example jsonrpc --features=json-rpc
+    cargo build --example jsonrpc --features=json-rpc "${BUILD_OPTS[@]}"
 
     print_banner_minor 'Starting "jsonrpc" application'
     "$JSONRPC" "${COMMON_ARGS[@]}" &
@@ -56,21 +56,38 @@ SPDKRPC="${GITROOT}/scripts/spdk_rpc.sh"
 
 COMMON_ARGS=("--iova-mode=va" "--huge-dir=/mnt/hugepages")
 
-run_example bdev_aio --features="bdev-aio" -- "${COMMON_ARGS[@]}"
-run_example bdev_all --features="bdev-malloc" -- "${COMMON_ARGS[@]}"
-run_example bdev_hello_world --features="bdev-malloc" -- "${COMMON_ARGS[@]}"
-run_example bdev_uring --features="bdev-uring" -- "${COMMON_ARGS[@]}"
-run_example cli -- "${COMMON_ARGS[@]}" --block-size=4096 --create-new
-run_example env -- "${COMMON_ARGS[@]}" --lcores="(0-3)"
-run_example hello_world -- "${COMMON_ARGS[@]}"
-run_example interval -- "${COMMON_ARGS[@]}"
-run_example module_echo --features="bdev-module" -- "${COMMON_ARGS[@]}" --lcores="(0,1)"
-run_example module_null --features="bdev-module" -- "${COMMON_ARGS[@]}"
-run_example module_passthru --features="bdev-malloc,bdev-module" -- "${COMMON_ARGS[@]}"
-run_example net_resolve --features="net" -- "${COMMON_ARGS[@]}"
-run_example reactor -- "${COMMON_ARGS[@]}"
-run_example runtime -- "${COMMON_ARGS[@]}"
-run_example sleep -- "${COMMON_ARGS[@]}"
-run_example thread -- "${COMMON_ARGS[@]}"
+BUILD_PROFILE=debug
+BUILD_OPTS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --release|-r)
+        BUILD_OPTS+=("--release")
+        BUILD_PROFILE=release
+        shift
+        ;;
+    *)
+        echo "Unknown option: $1"
+        exit 1
+        ;;
+    esac
+done
+
+run_example bdev_aio --features="bdev-aio" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example bdev_all --features="bdev-malloc" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example bdev_hello_world --features="bdev-malloc" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example bdev_uring --features="bdev-uring" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example cli "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}" --block-size=4096 --create-new
+run_example env "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}" --lcores="(0-3)"
+run_example hello_world "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example interval "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example module_echo --features="bdev-module" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}" --lcores="(0,1)"
+run_example module_null --features="bdev-module" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example module_passthru --features="bdev-malloc,bdev-module" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example net_resolve --features="net" "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example reactor "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example runtime "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example sleep "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
+run_example thread "${BUILD_OPTS[@]}" -- "${COMMON_ARGS[@]}"
 
 verify_jsonrpc
