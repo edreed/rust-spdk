@@ -1,4 +1,3 @@
-#![cfg(feature = "bdev")]
 use std::{marker::PhantomData, mem::transmute, ptr::NonNull};
 
 use spdk_sys::spdk_thread;

@@ -78,6 +78,7 @@ use std::{
     alloc::{Layout, LayoutError},
     ffi::CStr,
     fmt::{self, Debug, Formatter},
+    mem::transmute,
 };
 
 use spdk_sys::{
@@ -193,9 +194,10 @@ where
     }
 
     /// Get an `Any` instance representing this block device.
-    pub async fn as_any(&self) -> Result<Any> {
-        // SAFETY: The `spdk_bdev` pointer returned by `as_raw_device()` is non-null and valid.
-        unsafe { Any::from_ptr_unchecked(self.0.as_raw_bdev()) }
+    pub fn as_any(&self) -> Result<BDev<Any>> {
+        // SAFETY: The `spdk_bdev` pointer returned by `as_raw_device()` is non-null and valid, and
+        // `BDev` is a transparent wrapper around its inner type.
+        unsafe { transmute(Any::from_ptr_unchecked(self.0.as_raw_bdev())) }
     }
 
     /// Get a pointer to the underlying `spdk_bdev` struct.
@@ -433,6 +435,21 @@ where
 }
 
 impl<'a, O> BDev<OwnedBy<'a, O>> {
+    /// Gets a borrowed block device from an object that logically owns the device while it is in use.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that the `bdev` is a valid `BDev<T>` instance and that its lifetime
+    /// is tied to the owner.
+    pub unsafe fn with_owner<T>(_owner: &'a O, bdev: &BDev<T>) -> BDev<OwnedBy<'a, O>>
+    where
+        T: AsRawBDev,
+    {
+        // SAFETY: Caller must ensure that `bdev` is owned by `_owner`, and `BDev<T>` is a
+        // transparent wrapper around `OwnedBy::<'a, O>`.
+        unsafe { transmute(OwnedBy::<'a, O>::new_unchecked(bdev.as_ptr())) }
+    }
+
     /// Gets a borrowed block device from an object that logically owns the device while it is in
     /// use, e.g. [`IoRequest`] & [`IoChannel`].
     ///
@@ -443,8 +460,13 @@ impl<'a, O> BDev<OwnedBy<'a, O>> {
     ///
     /// [`IoRequest`]: crate::bdev::IoRequest
     /// [`IoChannel`]: crate::bdev::IoChannel
-    pub(crate) unsafe fn with_owner(_owner: &'a O, bdev: *mut spdk_bdev) -> BDev<OwnedBy<'a, O>> {
-        BDev::<OwnedBy<'a, O>>(unsafe { OwnedBy::new_unchecked(bdev) })
+    pub(crate) unsafe fn with_owner_from_raw(
+        _owner: &'a O,
+        bdev: *mut spdk_bdev,
+    ) -> BDev<OwnedBy<'a, O>> {
+        // SAFETY: Caller must ensure that `bdev` is non-null and valid, and `BDev<T>` is a
+        // transparent wrapper around `OwnedBy::<'a, O>`.
+        unsafe { transmute(OwnedBy::<'a, O>::new_unchecked(bdev)) }
     }
 }
 

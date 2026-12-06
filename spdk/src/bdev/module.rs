@@ -242,7 +242,7 @@ where
     unsafe extern "C" fn examine_config(bdev: *mut spdk_bdev) {
         let examiner = Examiner::new();
         // SAFETY: The `bdev` pointer is guaranteed to be non-null and valid for the lifetime of the examiner.
-        let bdev = unsafe { BDev::with_owner(&examiner, bdev) };
+        let bdev = unsafe { BDev::with_owner_from_raw(&examiner, bdev) };
 
         T::instance().ctx.examine_config(bdev);
     }
@@ -260,7 +260,7 @@ where
         let examine_fut = async move {
             let examiner = Examiner::new();
             // SAFETY: The `bdev` pointer is guaranteed to be non-null and valid for the lifetime of the examiner.
-            let bdev = unsafe { BDev::with_owner(&examiner, bdev) };
+            let bdev = unsafe { BDev::with_owner_from_raw(&examiner, bdev) };
 
             T::instance().ctx.examine_disk(bdev).await;
         };
