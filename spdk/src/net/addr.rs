@@ -345,11 +345,13 @@ impl ResolverInner {
     ///
     /// [`Idle`]: ResolverState::Idle
     fn poll_start(self: Pin<&Self>) -> Poll<Result<SocketAddrIter>> {
-        let list = [addr_of!(self.req)].as_ptr();
+        let list = [&raw const self.req];
 
-        eai_to_result!(unsafe { getaddrinfo_a(GAI_NOWAIT, list as *mut _, 1, ptr::null_mut()) })
-            .err()
-            .map_or(Poll::Pending, |e| Poll::Ready(Err(e.into())))
+        eai_to_result!(unsafe {
+            getaddrinfo_a(GAI_NOWAIT, list.as_ptr() as *mut _, 1, ptr::null_mut())
+        })
+        .err()
+        .map_or(Poll::Pending, |e| Poll::Ready(Err(e.into())))
     }
 
     /// Called to poll the result of an asynchronous socket address lookup.
