@@ -54,7 +54,7 @@ impl<'a> IoWait<'a> {
     {
         let mut wait: spdk_bdev_io_wait_entry = unsafe { mem::zeroed() };
 
-        wait.bdev = desc.device().as_ptr();
+        wait.bdev = desc.bdev().as_ptr();
         wait.cb_fn = Some(IoChannel::wait_io_complete);
         wait.cb_arg = p.clone().into_raw() as *mut _;
 
@@ -367,7 +367,7 @@ impl IoChannel {
             PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a B)>,
             |this, p| {
                 let buf = buf.as_ref();
-                let logical_block_size = desc.device().logical_block_size() as usize;
+                let logical_block_size = desc.bdev().logical_block_size() as usize;
 
                 if (buf.len() % logical_block_size) != 0 {
                     return Poll::Ready(Err(EINVAL.into()));
@@ -612,7 +612,7 @@ impl IoChannel {
             PhantomData::<(&'a Self, &'a Descriptor<'a, E>, &'a mut B)>,
             |this, p| {
                 let buf = buf.as_mut();
-                let logical_block_size = desc.device().logical_block_size() as usize;
+                let logical_block_size = desc.bdev().logical_block_size() as usize;
 
                 if (buf.len() % logical_block_size) != 0 {
                     return Poll::Ready(Err(IoError::GeneralError(EINVAL)));

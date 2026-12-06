@@ -32,7 +32,7 @@ struct Echo<'io> {
 }
 
 impl Echo<'_> {
-    async fn new_device(name: &CStr) -> spdk::Result<BDev<Owned>> {
+    async fn new_bdev(name: &CStr) -> spdk::Result<BDev<Owned>> {
         EchoModule::new_bdev_builder(name, 4096, 2).build().await
     }
 }
@@ -199,12 +199,12 @@ async fn main() {
         panic!("ERROR: At least two cores must be specified.")
     }
 
-    let echo = Echo::new_device(c"echo").await.unwrap();
+    let echo = Echo::new_bdev(c"echo").await.unwrap();
 
     let write_task = thread::spawn(c"write", &reactors[0].core().into(), || async {
         let writer = echo.open(true).unwrap();
         let writer_ch = writer.io_channel().unwrap();
-        let layout = writer.device().layout_for_blocks(1).unwrap();
+        let layout = writer.bdev().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
         for i in 0..10 {
@@ -222,7 +222,7 @@ async fn main() {
     let read_task = thread::spawn(c"read", &reactors[1].core().into(), || async {
         let reader = echo.open(true).unwrap();
         let reader_ch = reader.io_channel().unwrap();
-        let layout = reader.device().layout_for_blocks(1).unwrap();
+        let layout = reader.bdev().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
         for _ in 0..10 {

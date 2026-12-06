@@ -90,7 +90,7 @@ where
     }
 
     /// Returns the raw pointer to the block device associated with the I/O request.
-    pub(crate) fn bdev(&self) -> *mut spdk_bdev {
+    pub(crate) fn raw_bdev(&self) -> *mut spdk_bdev {
         unsafe { self.io.as_ref().bdev }
     }
 
@@ -108,7 +108,7 @@ where
     }
 
     /// Returns the block device associated with the I/O request.
-    pub fn device(&self) -> BDev<bdev::OwnedBy<'_, Self>> {
+    pub fn bdev(&self) -> BDev<bdev::OwnedBy<'_, Self>> {
         // SAFETY: The block device associated with the I/O request is guaranteed to be non-null and
         // valid for the lifetime of the I/O request.
         unsafe { BDev::with_owner_from_raw(self, self.io.as_ref().bdev) }

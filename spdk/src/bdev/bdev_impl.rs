@@ -183,7 +183,7 @@ where
     }
 
     /// Consumes the boxed instance and returns a [`BDev<Owned>`] instance that owns the BDev.
-    pub fn into_device(self: Box<Self>) -> BDev<Owned> {
+    pub fn into_owned(self: Box<Self>) -> BDev<Owned> {
         BDev::new(OwnedImpl::new(self)).into_owned()
     }
 
@@ -298,7 +298,7 @@ where
         debug_assert!(io.thread().is_current());
 
         let submit_fut = async move {
-            let this = unsafe { Self::from_raw(io.bdev()) };
+            let this = unsafe { Self::from_raw(io.raw_bdev()) };
             let res = T::handle_io(this, &io_channel, &mut io).await;
 
             // SAFETY: The I/O is completed on the submission thread.
@@ -614,7 +614,7 @@ where
 
         bdev.register().await?;
 
-        Ok(bdev.into_device())
+        Ok(bdev.into_owned())
     }
 }
 
@@ -636,7 +636,7 @@ where
 
         bdev.register().await?;
 
-        Ok(bdev.into_device())
+        Ok(bdev.into_owned())
     }
 }
 
@@ -668,7 +668,7 @@ where
 
         bdev.register().await?;
 
-        Ok(bdev.into_device())
+        Ok(bdev.into_owned())
     }
 }
 

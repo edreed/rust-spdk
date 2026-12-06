@@ -145,7 +145,7 @@ impl NullRs {
     const NUM_BLOCKS: u64 = 65536;
 
     /// Creates a new NullRs block device.
-    pub async fn new_device() -> spdk::Result<BDev<Owned>> {
+    pub async fn new_bdev() -> spdk::Result<BDev<Owned>> {
         NullRsModule::new_bdev_builder(c"null-rs", Self::BLOCK_SIZE, Self::NUM_BLOCKS)
             .build()
             .await
@@ -196,7 +196,7 @@ impl ModuleOps for NullRsModule {
 /// A program that creates and writes to the NullRs block device.
 #[spdk::main]
 async fn main() {
-    let null = NullRs::new_device().await.unwrap();
+    let null = NullRs::new_bdev().await.unwrap();
 
     thread::spawn_local(async {
         // Open the NullRs block device in a separate asynchronous task to scope the lifetime of

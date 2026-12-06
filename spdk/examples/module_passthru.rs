@@ -70,7 +70,7 @@ impl PassthruRsModule {
             "register_for_bdev must be called from the application thread"
         );
 
-        let passthru = PassthruRs::new_device(base_bdev).await?;
+        let passthru = PassthruRs::new_bdev(base_bdev).await?;
 
         let previous = unsafe {
             self.bdevs.with_unchecked(move |bdevs| {
@@ -182,7 +182,7 @@ impl BDevOps for PassthruRs<'_> {
     }
 
     fn io_type_supported(&self, io_type: IoType) -> bool {
-        self.desc().device().io_type_supported(io_type)
+        self.desc().bdev().io_type_supported(io_type)
     }
 
     fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext> {
@@ -202,7 +202,7 @@ impl BDevOps for PassthruRs<'_> {
         match io.io_type() {
             IoType::Read => {
                 let num_blocks = io.num_blocks();
-                let block_size = io.device().logical_block_size() as u64;
+                let block_size = io.bdev().logical_block_size() as u64;
                 let offset_blocks = io.offset_blocks();
 
                 io.allocate_buffers(num_blocks * block_size).await?;
@@ -254,7 +254,7 @@ impl BDevOps for PassthruRs<'_> {
 impl EventHandler for PassthruRs<'_> {
     fn handle_event(&self, event: EventType, _device: &BDev<bdev::OwnedBy<'_, Self>>) {
         if matches!(event, EventType::Remove) {
-            let base_name = self.desc().device().name().to_owned();
+            let base_name = self.desc().bdev().name().to_owned();
 
             unsafe {
                 thread::spawn_local_detached(async move {
@@ -276,7 +276,7 @@ impl<'a> AsRef<PassthruRs<'a>> for PassthruRs<'a> {
 }
 
 impl PassthruRs<'_> {
-    pub async fn new_device<T>(base: &BDev<T>) -> spdk::Result<BDev<Owned>>
+    pub async fn new_bdev<T>(base: &BDev<T>) -> spdk::Result<BDev<Owned>>
     where
         T: AsRawBDev,
     {
@@ -342,7 +342,7 @@ async fn main() {
         let passthru = BDev::from_name(&devname).unwrap();
         let passthru_desc = passthru.open(true).unwrap();
         let io_chan = passthru_desc.io_channel().unwrap();
-        let layout = passthru_desc.device().layout_for_blocks(1).unwrap();
+        let layout = passthru_desc.bdev().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
         notice!("Writing \"{}\" to {}...", DATA, devname.to_string_lossy());
