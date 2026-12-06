@@ -166,7 +166,7 @@ where
     }
 
     /// Returns the [`BDev`] associated with this [`Descriptor`].
-    pub fn device(&self) -> BDev<OwnedBy<'_, Self>> {
+    pub fn bdev(&self) -> BDev<OwnedBy<'_, Self>> {
         unsafe { BDev::with_owner_from_raw(self, spdk_bdev_desc_get_bdev(self.0.as_ptr())) }
     }
 

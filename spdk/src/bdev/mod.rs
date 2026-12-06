@@ -195,7 +195,7 @@ where
 
     /// Get an `Any` instance representing this block device.
     pub fn as_any(&self) -> Result<BDev<Any>> {
-        // SAFETY: The `spdk_bdev` pointer returned by `as_raw_device()` is non-null and valid, and
+        // SAFETY: The `spdk_bdev` pointer returned by `as_raw_bdev()` is non-null and valid, and
         // `BDev` is a transparent wrapper around its inner type.
         unsafe { transmute(Any::from_ptr_unchecked(self.0.as_raw_bdev())) }
     }
@@ -526,12 +526,12 @@ impl BDevs {
     /// Creates a new iterator over all block devices.
     fn new() -> Self {
         Self {
-            next: Self::get_device(unsafe { spdk_bdev_first() }),
+            next: Self::get_bdev(unsafe { spdk_bdev_first() }),
         }
     }
 
     /// Gets the next available block device starting from the given 'spdk_bdev' pointer.
-    fn get_device(mut bdev: *mut spdk_bdev) -> Option<BDev<Any>> {
+    fn get_bdev(mut bdev: *mut spdk_bdev) -> Option<BDev<Any>> {
         while !bdev.is_null() {
             if let Ok(device) = unsafe { BDev::from_ptr_unchecked(bdev) } {
                 return Some(device);
@@ -555,7 +555,7 @@ impl Iterator for BDevs {
 
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(next) = self.next.take() {
-            self.next = Self::get_device(unsafe { spdk_bdev_next(next.as_ptr()) });
+            self.next = Self::get_bdev(unsafe { spdk_bdev_next(next.as_ptr()) });
 
             return Some(next);
         }

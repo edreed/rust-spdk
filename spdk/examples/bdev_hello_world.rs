@@ -30,7 +30,7 @@ async fn main() {
         // be destroyed.
         let desc = malloc.open(true).unwrap();
         let io_chan = desc.io_channel().unwrap();
-        let layout = desc.device().layout_for_blocks(1).unwrap();
+        let layout = desc.bdev().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
         notice!("Writing \"{}\" to {}...", DATA, devname);
