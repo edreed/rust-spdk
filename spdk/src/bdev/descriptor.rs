@@ -67,7 +67,7 @@ extern "C" fn handle_desc_event<T: EventHandler>(
     ctx: *mut c_void,
 ) {
     let handler = unsafe { &*(ctx as *mut T) };
-    let device = unsafe { BDev::with_owner(handler, bdev) };
+    let device = unsafe { BDev::with_owner_from_raw(handler, bdev) };
 
     handler.handle_event(event.into(), &device);
 }
@@ -167,7 +167,7 @@ where
 
     /// Returns the [`BDev`] associated with this [`Descriptor`].
     pub fn device(&self) -> BDev<OwnedBy<'_, Self>> {
-        unsafe { BDev::with_owner(self, spdk_bdev_desc_get_bdev(self.0.as_ptr())) }
+        unsafe { BDev::with_owner_from_raw(self, spdk_bdev_desc_get_bdev(self.0.as_ptr())) }
     }
 
     /// Returns an [`IoChannel`] for this [`Descriptor`].

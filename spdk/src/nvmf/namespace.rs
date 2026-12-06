@@ -35,7 +35,7 @@ impl Namespace {
     pub fn device(&self) -> BDev<OwnedBy<'_, Self>> {
         // SAFETY: The block device associated with this namespace is guaranteed to be non-null and
         // valid lifetime of the namespace.
-        unsafe { BDev::with_owner(self, spdk_nvmf_ns_get_bdev(self.as_ptr())) }
+        unsafe { BDev::with_owner_from_raw(self, spdk_nvmf_ns_get_bdev(self.as_ptr())) }
     }
 }
 
