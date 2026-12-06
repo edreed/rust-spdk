@@ -565,9 +565,8 @@ impl Builder<'_> {
     /// Creates a new [`Builder`] instance.
     fn new() -> Self {
         let config = Config::new();
-
         let profile = if_else!(
-            env::var("DEBUG").unwrap_or("false".into()).parse().unwrap(),
+            cfg!(debug_assertions),
             BuildProfile::Debug,
             BuildProfile::Release
         );

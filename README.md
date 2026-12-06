@@ -258,9 +258,9 @@ following table.
 | Libraries   | `SPDK_SHARE_DIR`     | `/usr/local/share/spdk-${SPDK_VERSION}/${PROFILE}` |
 
 `SPDK_VERSION` is the SPDK release version currently supported by `rust-spdk`. Curently, this is
-`v26.09`. `PROFILE` is either `release` or `debug`. The `debug` profile is used if debug information
-is generated during the build. See [Profiles / Profile settings / debug][DBG] in "The Cargo Book"
-for more information on controlling debug information generation.
+`v26.09`. `PROFILE` is either `release` or `debug`. The `debug` profile is used if
+`debug-assertions` is enabled for the build. See [Profiles / Profile settings /
+debug-assertions][DBG] in "The Cargo Book" for more information on the `debug-assertions` setting.
 
 You can also provide your own copy of the SPDK sources and libraries by specifying paths to them in
 the `SPDK_SRC_DIR` and `SPDK_SHARE_DIR` environment variables when building your application. The
@@ -305,4 +305,4 @@ Licensed under the [MIT license](LICENSE).
     https://github.com/edreed/rust-spdk/blob/main/spdk/examples/module_passthru.rs
 [Message Passing and Concurrency]: https://spdk.io/doc/concurrency.html
 [Event Framework]: https://spdk.io/doc/event.html
-[DBG]: https://doc.rust-lang.org/cargo/reference/profiles.html#debug
+[DBG]: https://doc.rust-lang.org/cargo/reference/profiles.html#debug-assertions
