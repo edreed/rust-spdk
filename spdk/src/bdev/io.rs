@@ -177,7 +177,7 @@ pub enum IoError {
     Pending,
 }
 
-// If this assertion failes, a new `spdk_bdev_io_status` may have been added and `IoError` should be
+// If this assertion fails, a new `spdk_bdev_io_status` may have been added and `IoError` should be
 // updated accordingly.
 const_assert_eq!(
     SPDK_BDEV_IO_STATUS_AIO_ERROR as i32,
