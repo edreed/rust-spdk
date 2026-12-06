@@ -245,7 +245,15 @@ Add the following dependency to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-rust-spdk = { git = "https://github.com/edreed/rust-spdk", branch = "main" }
+# These are the basic rust-spdk dependencies - add features to the `spdk` crate as needed
+spdk = { git = "https://github.com/edreed/rust-spdk", version = "0.1.0" }
+spdk-sys = { git = "https://github.com/edreed/rust-spdk", version = "0.1.0" }
+
+# The following dependencies are also required
+pastey = "0.2.3"
+serde = "1.0.229"
+static_init = "1.0.4"
+ternary-rs = "1.0.0"
 ```
 
 You then need to build and install the SPDK. The script `scripts/setup-devenv.sh` handles installing
