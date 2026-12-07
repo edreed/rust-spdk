@@ -8,6 +8,7 @@ apt-get install -y \
     clang \
     curl \
     git \
+    jq \
     libaio-dev \
     libjson-c-dev \
     libcmocka-dev \
