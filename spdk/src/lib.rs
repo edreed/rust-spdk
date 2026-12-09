@@ -35,6 +35,7 @@
 //! [SPMP]: https://spdk.io/doc/concurrency.html
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+pub mod accel;
 pub mod alloc;
 pub mod bdev;
 pub mod cli;

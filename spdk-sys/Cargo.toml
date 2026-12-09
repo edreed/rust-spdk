@@ -20,6 +20,7 @@ toml = "1.2.3"
 
 [features]
 default = ["base"]
+accel = ["base"]
 base = []
 bdev = ["base"]
 bdev-aio = ["base", "bdev"]

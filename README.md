@@ -125,11 +125,16 @@ read.
 use std::io::Write;
 
 use spdk::{
+    accel::Accelerator,
     bdev::{BDev, BDevImpl, BDevOps, IoChannelImpl, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::Errno,
     thread,
 };
+
+struct NullRsChannel {
+    accel: Accelerator,
+}
 
 /// Implements the NullRs block device.
 ///
@@ -153,7 +158,7 @@ impl NullRs {
 }
 
 impl BDevOps for NullRs {
-    type ChannelContext = ();
+    type ChannelContext = NullRsChannel;
     type IoContext = ();
     type IoError = Errno;
 
@@ -165,19 +170,21 @@ impl BDevOps for NullRs {
         matches!(io_type, IoType::Read | IoType::Write)
     }
 
-    fn new_io_channel(&mut self) -> spdk::Result<()> {
-        Ok(())
+    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext> {
+        Ok(Self::ChannelContext {
+            accel: Accelerator::get()?,
+        })
     }
 
     async fn handle_io<'io>(
         _this: &'io BDevImpl<Self>,
-        _channel: &'io IoChannelImpl<Self::ChannelContext>,
+        channel: &'io IoChannelImpl<Self::ChannelContext>,
         io: &'io mut IoRequest<Self::IoContext>,
     ) -> spdk::Result<()> {
         if io.io_type() == IoType::Read {
             let dst = io.buffers_mut();
 
-            dst[0].fill(0);
+            channel.ctx().accel.fill(&mut dst[0], 0).await?;
         }
 
         Ok(())

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
 # Install tools and libraries needed to build the SPDK.
-add-apt-repository -y ppa:git-core/ppa
+if ! (find /etc/apt/sources.list.d | grep -q git-core); then
+    add-apt-repository -y -n ppa:git-core/ppa
+fi
 apt-get update
 apt-get install -y \
     build-essential \
@@ -10,8 +12,9 @@ apt-get install -y \
     git \
     jq \
     libaio-dev \
-    libjson-c-dev \
     libcmocka-dev \
+    libjson-c-dev \
+    liblz4-dev \
     meson \
     pkg-config \
     python3 \

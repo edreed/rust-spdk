@@ -1146,6 +1146,7 @@ dependencies = [
  "lock_api 0.5.0",
  "pastey",
  "serde",
+ "smallvec",
  "spdk-log",
  "spdk-macros",
  "spdk-sys",
