@@ -68,12 +68,6 @@ impl Builder {
             builder.with_name(&APP_NAME);
         }
 
-        let shutdown_cb = builder.0.shutdown_cb;
-
-        if shutdown_cb.is_none() {
-            builder.with_shutdown_callback(Some(signal_shutdown));
-        }
-
         builder
     }
 
@@ -97,8 +91,6 @@ impl Builder {
                 return Err(EINVAL);
             }
         }
-
-        builder.with_shutdown_callback(Some(signal_shutdown));
 
         Ok(builder)
     }
@@ -133,6 +125,15 @@ impl Builder {
         self
     }
 
+    /// Sets the shutdown callback for the runtime.
+    ///
+    /// If `None` is provided, the [`runtime::shutdown`] function will be called. If overridden, the
+    /// provided callback should call the `runtime::shutdown` function to ensure callers of
+    /// [`runtime::wait_for_shutdown`] and [`runtime::is_shutting_down`] are properly notified.
+    ///
+    /// [`runtime::shutdown`]: crate::runtime::shutdown
+    /// [`runtime::wait_for_shutdown`]: crate::runtime::wait_for_shutdown
+    /// [`runtime::is_shutting_down`]: crate::runtime::is_shutting_down
     pub fn with_shutdown_callback(&mut self, callback: spdk_app_shutdown_cb) -> &mut Self {
         self.0.shutdown_cb = callback;
         self
@@ -158,7 +159,13 @@ impl Builder {
     ///     });
     /// }
     /// ```
-    pub fn build(&self) -> Runtime {
+    pub fn build(&mut self) -> Runtime {
+        let shutdown_cb = self.0.shutdown_cb;
+
+        if shutdown_cb.is_none() {
+            self.0.shutdown_cb = Some(signal_shutdown);
+        }
+
         Runtime(Cell::new(self.0))
     }
 }
