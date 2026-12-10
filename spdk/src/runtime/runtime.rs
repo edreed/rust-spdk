@@ -3,7 +3,7 @@ use std::{
     env,
     ffi::{CStr, CString, c_void},
     future::Future,
-    mem::{MaybeUninit, size_of},
+    mem::{MaybeUninit, size_of, transmute},
     os::raw::{c_char, c_int},
     ptr::{addr_of_mut, null},
     rc::Rc,
@@ -35,6 +35,7 @@ use crate::{
 ///
 /// [SPEF]: https://spdk.io/doc/event.html
 /// [`build`]: method@Self::build
+#[repr(transparent)]
 pub struct Builder(spdk_app_opts);
 
 #[dynamic]
@@ -54,13 +55,26 @@ static APP_NAME: CString = CString::new(
 impl Builder {
     /// Returns a new builder with default values.
     pub fn new() -> Self {
-        Self::default()
+        let mut opts = MaybeUninit::uninit();
+
+        unsafe { spdk_app_opts_init(opts.as_mut_ptr(), size_of::<spdk_app_opts>()) };
+
+        // SAFETY: We have initialized the `spdk_app_opts` struct and `Builder` is a transparent
+        // wrapper around it.
+        unsafe { transmute(opts.assume_init()) }
     }
 
     /// Returns a new builder with values initialized from the given
     /// [`spdk_app_opts`] struct.
     ///
+    /// # Note
+    ///
+    /// This function is only intended for use by the [`Parser`] derive macro. It is not supported
+    /// for public use.
+    ///
     /// [`spdk_app_opts`]: ../../spdk_sys/struct.spdk_app_opts.html
+    /// [`Parser`]: derive@crate::cli::Parser
+    #[doc(hidden)]
     pub fn from_options(opts: spdk_app_opts) -> Self {
         let mut builder = Self(opts);
 
@@ -139,6 +153,51 @@ impl Builder {
         self
     }
 
+    /// Sets the RPC server address.
+    ///
+    /// The address may be a Unix domain socker or TPC/IP address and port. If `None` is specified,
+    /// the RPC server will be disabled.
+    ///
+    /// If not overriden by this method, the RPC server will use the default address specified by
+    /// SPDK.
+    ///
+    /// # Panics
+    ///
+    /// This method panics if the [`wait_for_rpc`] method has been called and the flag has been set
+    /// to `true`.
+    ///
+    /// [`wait_for_rpc`]: Self::wait_for_rpc
+    pub fn set_rpc_address(&mut self, addr: Option<&CStr>) -> &mut Self {
+        assert!(
+            !self.0.delay_subsystem_init,
+            "Cannot set RPC server address after setting \"wait for RPC\" to `true`"
+        );
+        self.0.rpc_addr = addr.map_or(null(), |a| a.as_ptr());
+        self
+    }
+
+    /// Sets whether to wait for RPC before initializing subsystems.
+    ///
+    /// If set to `true`, the runtime will pause the application before initializing subsystems so
+    /// that they can be configured via JSON-RPC prior to subsystem initialization. To resume the
+    /// application and initiate subsystem initialization, the user must send the
+    /// `framework_start_init` JSON-RPC command. See the [JSON-RPC] documentation for details.
+    ///
+    /// # Panics
+    ///
+    /// This method panics if the JSON-RPC server has been disabled.
+    ///
+    /// [JSON-RPC]: https://spdk.io/doc/jsonrpc.html
+    pub fn wait_for_rpc(&mut self, wait: bool) -> &mut Self {
+        assert!(
+            !self.0.rpc_addr.is_null() || !wait,
+            "Cannot wait for RPC if the RPC server is disabled"
+        );
+
+        self.0.delay_subsystem_init = wait;
+        self
+    }
+
     /// Creates the configured `Runtime`.
     ///
     /// # Examples
@@ -171,16 +230,8 @@ impl Builder {
 }
 
 impl Default for Builder {
-    fn default() -> Builder {
-        let mut opts: MaybeUninit<Builder> = MaybeUninit::<Builder>::uninit();
-
-        unsafe {
-            spdk_app_opts_init(
-                addr_of_mut!((*opts.as_mut_ptr()).0),
-                size_of::<spdk_app_opts>(),
-            );
-            opts.assume_init()
-        }
+    fn default() -> Self {
+        Self::new()
     }
 }
 
