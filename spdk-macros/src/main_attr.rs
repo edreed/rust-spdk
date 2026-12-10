@@ -31,7 +31,7 @@ pub(crate) fn generate_main(attr: TokenStream, item: TokenStream) -> TokenStream
 
                 build_rt = quote_spanned! {expr.span()=>
                     match #expr {
-                        Ok(builder) => builder.build(),
+                        Ok(mut builder) => builder.build(),
                         Err(_) => {
                             std::process::exit(1);
                         },
