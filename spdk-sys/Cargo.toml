@@ -14,7 +14,7 @@ doxygen-rs = "0.4.2"
 itertools = "0.15.0"
 lazy-regex = "3.6.2"
 pkg-config = "0.3.34"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 ternary-rs = "1.0.0"
 toml = "1.2.3"
 

@@ -14,7 +14,7 @@ aquamarine = "0.6.0"
 futures = "0.3.34"
 libc = "0.2.191"
 lazy-regex = "3.6.2"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 spdk-log = { version = "0.1.0", path = "../spdk-log" }
 spdk-macros = { version = "0.1.0", path = "../spdk-macros" }
 spdk-sys = { version = "0.1.0", path = "../spdk-sys" }
@@ -33,7 +33,7 @@ smallvec = { version = "1.16.6", features = ["union"] }
 [dev-dependencies]
 laboratory = "2.0.0"
 itertools = "0.15.0"
-async-fs = "2.2.0"
+async-fs = "2.3.0"
 comfy-table = "8.0.1"
 
 [features]
