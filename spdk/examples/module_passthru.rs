@@ -5,7 +5,7 @@ use std::{
     cell::OnceCell,
     collections::HashMap,
     ffi::{CStr, CString},
-    io::{Read, Write},
+    io::{Cursor, Read, Write},
     slice,
     time::Duration,
 };
@@ -347,34 +347,34 @@ async fn main() {
 
         notice!("Writing \"{}\" to {}...", DATA, devname.to_string_lossy());
 
-        write!(buf.cursor_mut(), "{}", DATA).unwrap();
+        write!(Cursor::new(buf.as_slice_mut()), "{}", DATA).unwrap();
 
         io_chan
             .write_vectored_at(
                 &passthru_desc,
-                slice::from_ref(buf.as_ref()),
+                slice::from_ref(&buf.as_ioslice()),
                 0,
-                buf.size() as u64,
+                buf.len() as u64,
             )
             .await
             .unwrap();
 
-        buf.clear();
+        buf.zero_fill();
 
-        let size = buf.size();
+        let size = buf.len() as u64;
         io_chan
             .read_vectored_at(
                 &passthru_desc,
-                slice::from_mut(buf.as_mut()),
+                slice::from_mut(&mut buf.as_ioslice_mut()),
                 0,
-                size as u64,
+                size,
             )
             .await
             .unwrap();
 
         let mut read_data = String::new();
 
-        buf.cursor()
+        Cursor::new(buf.as_slice())
             .take(DATA.len() as u64)
             .read_to_string(&mut read_data)
             .unwrap();

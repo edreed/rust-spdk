@@ -4,20 +4,19 @@ use std::{
     marker::PhantomData,
     mem::{self, transmute},
     os::raw::c_void,
-    ptr::{NonNull, addr_of, addr_of_mut},
+    ptr::NonNull,
     rc::{Rc, Weak},
     task::Poll,
 };
 
 use spdk_sys::{
-    SPDK_BDEV_ZONE_RESET, iovec as IoVec, spdk_bdev_copy_blocks, spdk_bdev_flush,
-    spdk_bdev_free_io, spdk_bdev_io, spdk_bdev_io_get_aio_status, spdk_bdev_io_get_status,
-    spdk_bdev_io_status::*, spdk_bdev_io_wait_entry, spdk_bdev_queue_io_wait, spdk_bdev_read,
-    spdk_bdev_read_blocks, spdk_bdev_readv, spdk_bdev_readv_blocks, spdk_bdev_reset,
-    spdk_bdev_unmap, spdk_bdev_unmap_blocks, spdk_bdev_write, spdk_bdev_write_blocks,
-    spdk_bdev_write_zeroes, spdk_bdev_write_zeroes_blocks, spdk_bdev_writev,
-    spdk_bdev_writev_blocks, spdk_bdev_zone_management, spdk_io_channel,
-    spdk_io_channel_get_thread, spdk_put_io_channel,
+    SPDK_BDEV_ZONE_RESET, spdk_bdev_copy_blocks, spdk_bdev_flush, spdk_bdev_free_io, spdk_bdev_io,
+    spdk_bdev_io_get_aio_status, spdk_bdev_io_get_status, spdk_bdev_io_status::*,
+    spdk_bdev_io_wait_entry, spdk_bdev_queue_io_wait, spdk_bdev_read, spdk_bdev_read_blocks,
+    spdk_bdev_readv, spdk_bdev_readv_blocks, spdk_bdev_reset, spdk_bdev_unmap,
+    spdk_bdev_unmap_blocks, spdk_bdev_write, spdk_bdev_write_blocks, spdk_bdev_write_zeroes,
+    spdk_bdev_write_zeroes_blocks, spdk_bdev_writev, spdk_bdev_writev_blocks,
+    spdk_bdev_zone_management, spdk_io_channel, spdk_io_channel_get_thread, spdk_put_io_channel,
 };
 
 use crate::{
@@ -264,21 +263,19 @@ impl IoChannel {
     }
 
     /// Writes the data in the buffer to the block device at the specified byte offset.
-    pub async fn write_at<'a, B, E>(
+    pub async fn write_at<'a, E>(
         &'a self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a B,
+        buf: &'a [u8],
         offset: u64,
     ) -> IoResult<()>
     where
-        B: AsRef<[u8]>,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a mut Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&'a mut Self, &'a Descriptor<'a, E>, &'a [u8])>,
             |this, p| {
-                let buf = buf.as_ref();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
                 to_poll_pending_on_ok! {
@@ -286,7 +283,7 @@ impl IoChannel {
                         spdk_bdev_write(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of!(*buf) as *mut c_void,
+                            buf.as_ptr() as *mut _,
                             offset,
                             buf.len() as u64,
                             Some(cb_fn),
@@ -304,22 +301,20 @@ impl IoChannel {
     }
 
     /// Writes the data in the slice of buffers to the block device at the specified byte offset.
-    pub async fn write_vectored_at<'a, B, E>(
+    pub async fn write_vectored_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a B,
+        bufs: &'a [IoSlice<'a>],
         offset: u64,
         length: u64,
     ) -> IoResult<()>
     where
-        B: AsRef<[IoSlice<'a>]> + ?Sized,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a [IoSlice<'a>])>,
             |this, p| {
-                let bufs = bufs.as_ref();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
                 to_poll_pending_on_ok! {
@@ -327,7 +322,7 @@ impl IoChannel {
                         spdk_bdev_writev(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of!(*bufs) as *mut IoVec,
+                            bufs.as_ptr() as *mut _,
                             bufs.len() as i32,
                             offset,
                             length,
@@ -348,24 +343,22 @@ impl IoChannel {
     /// Writes the data in the buffer to the block device at the specified block offset.
     ///
     /// The buffer length must be a multiple of the block size of the device.
-    pub async fn write_blocks_at<'a, B, E>(
+    pub async fn write_blocks_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a B,
+        buf: &'a [u8],
         offset_blocks: u64,
     ) -> IoResult<()>
     where
-        B: AsRef<[u8]>,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a [u8])>,
             |this, p| {
-                let buf = buf.as_ref();
                 let logical_block_size = desc.bdev().logical_block_size() as usize;
 
-                if (buf.len() % logical_block_size) != 0 {
+                if !buf.len().is_multiple_of(logical_block_size) {
                     return Poll::Ready(Err(EINVAL.into()));
                 }
 
@@ -376,7 +369,7 @@ impl IoChannel {
                         spdk_bdev_write_blocks(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of!(*buf) as *mut c_void,
+                            buf.as_ptr() as *mut _,
                             offset_blocks,
                             (buf.len() / logical_block_size) as u64,
                             Some(cb_fn),
@@ -394,22 +387,20 @@ impl IoChannel {
     }
 
     /// Writes the data in the slice of buffers to the block device at the specified block offset.
-    pub async fn write_vectored_blocks_at<'a, B, E>(
+    pub async fn write_vectored_blocks_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a B,
+        bufs: &'a [IoSlice<'a>],
         offset_blocks: u64,
         num_blocks: u64,
     ) -> IoResult<()>
     where
-        B: AsRef<[IoSlice<'a>]> + ?Sized,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a [IoSlice<'a>])>,
             |this, p| {
-                let bufs = bufs.as_ref();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
                 to_poll_pending_on_ok! {
@@ -417,7 +408,7 @@ impl IoChannel {
                         spdk_bdev_writev_blocks(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of!(*bufs) as *mut IoVec,
+                            bufs.as_ptr() as *mut _,
                             bufs.len() as i32,
                             offset_blocks,
                             num_blocks,
@@ -510,19 +501,18 @@ impl IoChannel {
     }
 
     /// Reads data from the block device at the specified byte offset into the buffer.
-    pub async fn read_at<'a, B, E>(
+    pub async fn read_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a mut B,
+        buf: &'a mut [u8],
         offset: u64,
     ) -> IoResult<()>
     where
-        B: AsMut<[u8]>,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [u8])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -531,7 +521,7 @@ impl IoChannel {
                         spdk_bdev_read(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of_mut!(*buf.as_mut()) as *mut c_void,
+                            buf.as_mut_ptr() as *mut _,
                             offset,
                             buf.as_mut().len() as u64,
                             Some(cb_fn),
@@ -549,22 +539,20 @@ impl IoChannel {
     }
 
     /// Reads data from the block device at the specified byte offset into the slice of buffers.
-    pub async fn read_vectored_at<'a, B, E>(
+    pub async fn read_vectored_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a mut B,
+        bufs: &'a mut [IoSliceMut<'a>],
         offset: u64,
         length: u64,
     ) -> IoResult<()>
     where
-        B: AsMut<[IoSliceMut<'a>]> + ?Sized,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [IoSliceMut<'a>])>,
             |this, p| {
-                let bufs = bufs.as_mut();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
                 to_poll_pending_on_ok! {
@@ -572,7 +560,7 @@ impl IoChannel {
                         spdk_bdev_readv(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of_mut!(*bufs) as *mut IoVec,
+                            bufs.as_mut_ptr() as *mut _,
                             bufs.len() as i32,
                             offset,
                             length,
@@ -593,24 +581,22 @@ impl IoChannel {
     /// Reads data from the block device at the specified block offset into the buffer.
     ///
     /// The buffer must be a multiple of the block size of the device.
-    pub async fn read_blocks_at<'a, B, E>(
+    pub async fn read_blocks_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a mut B,
+        buf: &'a mut [u8],
         offset_blocks: u64,
     ) -> IoResult<()>
     where
-        B: AsMut<[u8]>,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [u8])>,
             |this, p| {
-                let buf = buf.as_mut();
                 let logical_block_size = desc.bdev().logical_block_size() as usize;
 
-                if (buf.len() % logical_block_size) != 0 {
+                if !buf.len().is_multiple_of(logical_block_size) {
                     return Poll::Ready(Err(IoError::GeneralError(EINVAL)));
                 }
 
@@ -621,7 +607,7 @@ impl IoChannel {
                         spdk_bdev_read_blocks(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of_mut!(*buf) as *mut c_void,
+                            buf.as_mut_ptr() as *mut _,
                             offset_blocks,
                             (buf.len() / logical_block_size) as u64,
                             Some(cb_fn),
@@ -639,22 +625,20 @@ impl IoChannel {
     }
 
     /// Reads data from the block device at the specified block offset into the slice of buffers.
-    pub async fn read_vectored_blocks_at<'a, B, E>(
+    pub async fn read_vectored_blocks_at<'a, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a mut B,
+        bufs: &'a mut [IoSliceMut<'a>],
         offset_blocks: u64,
         num_blocks: u64,
     ) -> IoResult<()>
     where
-        B: AsMut<[IoSliceMut<'a>]> + ?Sized,
         E: EventHandler,
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut B)>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [IoSliceMut<'a>])>,
             |this, p| {
-                let bufs = bufs.as_mut();
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
                 to_poll_pending_on_ok! {
@@ -662,7 +646,7 @@ impl IoChannel {
                         spdk_bdev_readv_blocks(
                             desc.as_ptr(),
                             this.as_ptr(),
-                            addr_of_mut!(*bufs) as *mut IoVec,
+                            bufs.as_mut_ptr() as *mut _,
                             bufs.len() as i32,
                             offset_blocks,
                             num_blocks,
