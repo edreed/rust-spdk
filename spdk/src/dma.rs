@@ -36,7 +36,6 @@ pub struct Buffer {
 }
 
 unsafe impl Send for Buffer {}
-unsafe impl Sync for Buffer {}
 
 impl Buffer {
     /// Allocates a new [`Buffer`] suitable for use with DMA I/O operations on the current NUMA node.
