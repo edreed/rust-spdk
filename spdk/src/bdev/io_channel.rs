@@ -272,10 +272,10 @@ impl IoChannel {
     }
 
     /// Writes the data in the buffer to the block device at the specified byte offset.
-    pub async fn write_at<'a, E>(
-        &'a self,
+    pub async fn write_at<'a, 'b, E>(
+        &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a [u8],
+        buf: &'b [u8],
         offset: u64,
     ) -> IoResult<()>
     where
@@ -283,7 +283,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&'a mut Self, &'a Descriptor<'a, E>, &'a [u8])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b [u8])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -310,10 +310,10 @@ impl IoChannel {
     }
 
     /// Writes the data in the slice of buffers to the block device at the specified byte offset.
-    pub async fn write_vectored_at<'a, E>(
+    pub async fn write_vectored_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a [IoSlice<'a>],
+        bufs: &'b [IoSlice<'b>],
         offset: u64,
         length: u64,
     ) -> IoResult<()>
@@ -322,7 +322,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a [IoSlice<'a>])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b [IoSlice<'b>])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -352,10 +352,10 @@ impl IoChannel {
     /// Writes the data in the buffer to the block device at the specified block offset.
     ///
     /// The buffer length must be a multiple of the block size of the device.
-    pub async fn write_blocks_at<'a, E>(
+    pub async fn write_blocks_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a [u8],
+        buf: &'b [u8],
         offset_blocks: u64,
     ) -> IoResult<()>
     where
@@ -363,7 +363,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a [u8])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b [u8])>,
             |this, p| {
                 let logical_block_size = desc.bdev().logical_block_size() as usize;
 
@@ -396,10 +396,10 @@ impl IoChannel {
     }
 
     /// Writes the data in the slice of buffers to the block device at the specified block offset.
-    pub async fn write_vectored_blocks_at<'a, E>(
+    pub async fn write_vectored_blocks_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a [IoSlice<'a>],
+        bufs: &'b [IoSlice<'b>],
         offset_blocks: u64,
         num_blocks: u64,
     ) -> IoResult<()>
@@ -408,7 +408,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a [IoSlice<'a>])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b [IoSlice<'b>])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -510,10 +510,10 @@ impl IoChannel {
     }
 
     /// Reads data from the block device at the specified byte offset into the buffer.
-    pub async fn read_at<'a, E>(
+    pub async fn read_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a mut [u8],
+        buf: &'b mut [u8],
         offset: u64,
     ) -> IoResult<()>
     where
@@ -521,7 +521,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [u8])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b mut [u8])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -548,10 +548,10 @@ impl IoChannel {
     }
 
     /// Reads data from the block device at the specified byte offset into the slice of buffers.
-    pub async fn read_vectored_at<'a, E>(
+    pub async fn read_vectored_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a mut [IoSliceMut<'a>],
+        bufs: &'b mut [IoSliceMut<'b>],
         offset: u64,
         length: u64,
     ) -> IoResult<()>
@@ -560,7 +560,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [IoSliceMut<'a>])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b mut [IoSliceMut<'b>])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
@@ -590,10 +590,10 @@ impl IoChannel {
     /// Reads data from the block device at the specified block offset into the buffer.
     ///
     /// The buffer must be a multiple of the block size of the device.
-    pub async fn read_blocks_at<'a, E>(
+    pub async fn read_blocks_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        buf: &'a mut [u8],
+        buf: &'b mut [u8],
         offset_blocks: u64,
     ) -> IoResult<()>
     where
@@ -601,7 +601,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [u8])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b mut [u8])>,
             |this, p| {
                 let logical_block_size = desc.bdev().logical_block_size() as usize;
 
@@ -634,10 +634,10 @@ impl IoChannel {
     }
 
     /// Reads data from the block device at the specified block offset into the slice of buffers.
-    pub async fn read_vectored_blocks_at<'a, E>(
+    pub async fn read_vectored_blocks_at<'a, 'b, E>(
         &self,
         desc: &'a Descriptor<'a, E>,
-        bufs: &'a mut [IoSliceMut<'a>],
+        bufs: &'b mut [IoSliceMut<'b>],
         offset_blocks: u64,
         num_blocks: u64,
     ) -> IoResult<()>
@@ -646,7 +646,7 @@ impl IoChannel {
     {
         self.execute_io(
             desc,
-            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'a mut [IoSliceMut<'a>])>,
+            PhantomData::<(&Self, &'a Descriptor<'a, E>, &'b mut [IoSliceMut<'b>])>,
             |this, p| {
                 let (cb_fn, cb_arg) = (Self::io_complete, Promissory::into_raw(p.clone()));
 
