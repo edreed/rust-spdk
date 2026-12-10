@@ -28,6 +28,7 @@ lock_api = "0.5.0"
 event-listener = "5.4.2"
 document-features = "0.2.12"
 pastey = "0.2.3"
+smallvec = { version = "1.16.6", features = ["union"] }
 
 [dev-dependencies]
 laboratory = "2.0.0"
@@ -37,6 +38,9 @@ comfy-table = "8.0.1"
 
 [features]
 default = []
+
+## Enables support for the Acceleration Framework.
+accel = ["spdk-sys/accel"]
 
 ## Enables basic block device (BDev) support.
 bdev = ["spdk-sys/bdev"]
@@ -95,11 +99,11 @@ required-features = ["json-rpc"]
 
 [[example]]
 name = "module_echo"
-required-features = ["bdev-module"]
+required-features = ["accel","bdev-module"]
 
 [[example]]
 name = "module_null"
-required-features = ["bdev-module"]
+required-features = ["accel","bdev-module"]
 
 [[example]]
 name = "module_passthru"

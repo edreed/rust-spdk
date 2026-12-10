@@ -6,6 +6,10 @@
 #include "spdk/util.h"
 #include "spdk/uuid.h"
 
+#if defined(CARGO_FEATURE_ACCEL)
+#include "spdk/accel.h"
+#endif
+
 #if defined(CARGO_FEATURE_BDEV)
 #include "spdk/bdev.h"
 #include "spdk/bdev_module.h"

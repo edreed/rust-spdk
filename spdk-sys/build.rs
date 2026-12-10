@@ -244,7 +244,7 @@ impl<'a> Feature<'a> {
 }
 
 /// An array of all features supported by the `spdk-sys` crate.
-const ALL_FEATURES: [Feature; 14] = [
+const ALL_FEATURES: [Feature; 15] = [
     Feature::new(
         "CARGO_FEATURE_BASE",
         ["spdk_env_dpdk", "spdk_event", "spdk_syslibs"].as_slice(),
@@ -262,6 +262,14 @@ const ALL_FEATURES: [Feature; 14] = [
             RustifiedEnum("spdk_log_level"),
         ]
         .as_slice(),
+    ),
+    Feature::new(
+        "CARGO_FEATURE_ACCEL",
+        ["spdk_accel"].as_slice(),
+        [].as_slice(),
+        [].as_slice(),
+        [].as_slice(),
+        [RustifiedEnum(r"spdk_accel_\w+")].as_slice(),
     ),
     Feature::new(
         "CARGO_FEATURE_BDEV",

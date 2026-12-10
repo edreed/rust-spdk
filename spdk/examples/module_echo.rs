@@ -10,6 +10,7 @@ use std::{
 
 use futures::future::join;
 use spdk::{
+    accel::Accelerator,
     bdev::{BDev, BDevImpl, BDevOps, IoChannelImpl, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::{ENOTSUP, Errno},
@@ -22,6 +23,10 @@ use spdk::{
 use spdk_log::register_component;
 
 register_component!(bdev_echo);
+
+struct EchoChannel {
+    accel: Accelerator,
+}
 
 /// Implements the Echo block device.
 #[derive(Default)]
@@ -44,7 +49,7 @@ impl<'io> Echo<'io> {
     // The `reader `condition variable releases the lock during the await.
     async fn do_read(
         &self,
-        _channel: &IoChannelImpl<()>,
+        channel: &IoChannelImpl<EchoChannel>,
         io: &mut IoRequest<()>,
     ) -> spdk::Result<()> {
         let offset_blocks = io.offset_blocks();
@@ -67,21 +72,28 @@ impl<'io> Echo<'io> {
             return Ok(());
         }
 
-        self.reader
+        let src_buf = self
+            .reader
             .wait_on_mutex(&self.src_buf, |src_buf| {
                 if let Some(src_buf) = src_buf.take() {
-                    debug!(
-                        bdev_echo,
-                        "Completing read of block {offset_blocks} from write of {} bytes",
-                        src_buf[0].len()
-                    );
-                    dst_buf[0].copy_from_slice(&src_buf[0]);
-                    return ControlFlow::Break(());
+                    return ControlFlow::Break(src_buf);
                 }
 
                 ControlFlow::Continue(())
             })
             .await;
+
+        debug!(
+            bdev_echo,
+            "Completing read of block {offset_blocks} from write of {} bytes",
+            src_buf[0].len()
+        );
+
+        channel
+            .ctx()
+            .accel
+            .copy(&mut dst_buf[0], &src_buf[0])
+            .await?;
 
         self.writer.notify_one();
 
@@ -91,7 +103,7 @@ impl<'io> Echo<'io> {
     // The `writer `condition variable releases the lock during the await.
     async fn do_write(
         &self,
-        _channel: &IoChannelImpl<()>,
+        _channel: &IoChannelImpl<EchoChannel>,
         io: &'io mut IoRequest<()>,
     ) -> spdk::Result<()> {
         debug!(
@@ -137,7 +149,7 @@ impl<'io> Echo<'io> {
 }
 
 impl BDevOps for Echo<'_> {
-    type ChannelContext = ();
+    type ChannelContext = EchoChannel;
     type IoContext = ();
     type IoError = Errno;
 
@@ -149,8 +161,10 @@ impl BDevOps for Echo<'_> {
         matches!(io_type, IoType::Read | IoType::Write)
     }
 
-    fn new_io_channel(&mut self) -> spdk::Result<()> {
-        Ok(())
+    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext> {
+        Ok(Self::ChannelContext {
+            accel: Accelerator::get()?,
+        })
     }
 
     async fn handle_io<'io>(
