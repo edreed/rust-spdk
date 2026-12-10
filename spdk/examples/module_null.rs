@@ -1,7 +1,7 @@
 //! # NullRs BVDev Module
 //!
 //! A custom block device module that ignores write requests and returns zeroed blocks for reads.
-use std::io::Write;
+use std::io::{Cursor, Write};
 
 use spdk::{
     accel::Accelerator,
@@ -93,7 +93,7 @@ async fn main() {
         let layout = null.layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
-        write!(buf.cursor_mut(), "Hello, World!").unwrap();
+        write!(Cursor::new(buf.as_slice_mut()), "Hello, World!").unwrap();
 
         ch.write_at(&desc, &buf, 0).await.unwrap();
     })

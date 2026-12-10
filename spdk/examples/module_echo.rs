@@ -3,7 +3,7 @@
 //! A custom block device module that satisfies read requests from a separate write request.
 use std::{
     ffi::CStr,
-    io::{BufRead, IoSlice, Write},
+    io::{BufRead, Cursor, IoSlice, Write},
     mem::transmute,
     ops::ControlFlow,
 };
@@ -224,7 +224,7 @@ async fn main() {
         for i in 0..10 {
             notice!("Writing \"Hello {}\"...", i);
 
-            write!(buf.cursor_mut(), "Hello {}\0", i).unwrap();
+            write!(Cursor::new(buf.as_slice_mut()), "Hello {}\0", i).unwrap();
 
             writer_ch.write_blocks_at(&writer, &buf, 1).await.unwrap();
         }
@@ -247,7 +247,9 @@ async fn main() {
 
             let mut read_data: Vec<u8> = Vec::new();
 
-            let _ = buf.cursor().read_until(b'\0', &mut read_data).unwrap();
+            let _ = Cursor::new(buf.as_slice())
+                .read_until(b'\0', &mut read_data)
+                .unwrap();
 
             notice!(
                 "Read \"{}\"...",

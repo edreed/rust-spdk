@@ -24,10 +24,10 @@ The following example creates a basic `rust-spdk` application that creates an in
 ```rust
 use std::{
     ffi::CStr,
-    io::{Read, Write},
+    io::{Cursor, Read, Write},
 };
 
-use spdk::{bdev::MallocBuilder, dma, thread};
+use spdk::{bdev::MallocBuilder, dma, log::notice, thread};
 
 const BDEV_NAME: &CStr = c"Malloc0";
 const NUM_BLOCKS: u64 = 32768;
@@ -54,29 +54,29 @@ async fn main() {
         // be destroyed.
         let desc = malloc.open(true).unwrap();
         let io_chan = desc.io_channel().unwrap();
-        let layout = desc.device().layout_for_blocks(1).unwrap();
+        let layout = desc.bdev().layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
-        println!("Writing \"{}\" to {}...", DATA, devname);
+        notice!("Writing \"{}\" to {}...", DATA, devname);
 
-        write!(buf.cursor_mut(), "{}", DATA).unwrap();
+        write!(Cursor::new(buf.as_slice_mut()), "{}", DATA).unwrap();
 
         io_chan.write_at(&desc, &buf, 0).await.unwrap();
 
-        buf.clear();
+        buf.zero_fill();
 
         io_chan.read_at(&desc, &mut buf, 0).await.unwrap();
 
         let mut read_data = String::new();
 
-        buf.cursor()
+        Cursor::new(buf.as_slice())
             .take(DATA.len() as u64)
             .read_to_string(&mut read_data)
             .unwrap();
 
         assert_eq!(read_data.as_str(), DATA);
 
-        println!("Read \"{}\" from {}.", read_data, devname);
+        notice!("Read \"{}\" from {}.", read_data, devname);
     })
     .await;
 
@@ -122,7 +122,7 @@ read.
 //! # NullRs BVDev Module
 //!
 //! A custom block device module that ignores write requests and returns zeroed blocks for reads.
-use std::io::Write;
+use std::io::{Cursor, Write};
 
 use spdk::{
     accel::Accelerator,
@@ -214,7 +214,7 @@ async fn main() {
         let layout = null.layout_for_blocks(1).unwrap();
         let mut buf = dma::Buffer::new_zeroed(layout).unwrap();
 
-        write!(buf.cursor_mut(), "Hello, World!").unwrap();
+        write!(Cursor::new(buf.as_slice_mut()), "Hello, World!").unwrap();
 
         ch.write_at(&desc, &buf, 0).await.unwrap();
     })

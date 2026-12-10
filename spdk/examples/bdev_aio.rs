@@ -1,7 +1,7 @@
 use std::{
     ffi::CStr,
     fs::File,
-    io::{Read, Write},
+    io::{Cursor, Read, Write},
 };
 
 use spdk::{bdev, dma, log::notice, thread};
@@ -51,17 +51,17 @@ async fn main() {
 
         notice!("Writing \"{}\" to {}...", DATA, devname);
 
-        write!(buf.cursor_mut(), "{}", DATA).unwrap();
+        write!(Cursor::new(buf.as_slice_mut()), "{}", DATA).unwrap();
 
         io_chan.write_at(&desc, &buf, 0).await.unwrap();
 
-        buf.clear();
+        buf.zero_fill();
 
         io_chan.read_at(&desc, &mut buf, 0).await.unwrap();
 
         let mut read_data = String::new();
 
-        buf.cursor()
+        Cursor::new(buf.as_slice())
             .take(DATA.len() as u64)
             .read_to_string(&mut read_data)
             .unwrap();
