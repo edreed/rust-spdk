@@ -1,8 +1,41 @@
 #![cfg_attr(docsrs, doc(cfg(feature = "bdev-module")))]
 
-use std::{marker::PhantomData, mem::transmute, ptr::NonNull};
+use std::{
+    marker::PhantomData,
+    mem::{MaybeUninit, transmute},
+    ptr::NonNull,
+};
 
-use spdk_sys::{spdk_io_channel, spdk_io_channel_get_ctx};
+use spdk_sys::{
+    spdk_io_channel, spdk_io_channel_from_ctx, spdk_io_channel_get_ctx, spdk_io_channel_ref,
+};
+
+use crate::bdev::IoChannel;
+
+/// A trait for BDev I/O channel operations.
+pub trait IoChannelOps {
+    /// Returns the I/O channel associated with this context.
+    fn io_channel(&self) -> IoChannel {
+        unsafe {
+            transmute(NonNull::new_unchecked(spdk_io_channel_ref(
+                spdk_io_channel_from_ctx(self as *const _ as *mut _),
+            )))
+        }
+    }
+}
+
+/// A default implementation of `IoChannelOps` for the unit type `()`.
+impl IoChannelOps for () {}
+
+/// A stub implementation of `IoChannelOps` for `MaybeUninit<T>`.
+impl<T> IoChannelOps for MaybeUninit<T>
+where
+    T: IoChannelOps,
+{
+    fn io_channel(&self) -> IoChannel {
+        unimplemented!("io_channel called on uninitialize context")
+    }
+}
 
 /// A BDev I/O channel implementation.
 ///
