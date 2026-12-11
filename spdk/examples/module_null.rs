@@ -5,15 +5,18 @@ use std::io::{Cursor, Write};
 
 use spdk::{
     accel::Accelerator,
-    bdev::{BDev, BDevOps, IoRequest, IoType, ModuleOps, Owned},
+    bdev::{BDev, BDevOps, IoChannelOps, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::Errno,
     thread,
 };
 
+/// Implements the NullRs block device per-thread I/O channel context.
 struct NullRsChannel {
     accel: Accelerator,
 }
+
+impl IoChannelOps for NullRsChannel {}
 
 /// Implements the NullRs block device.
 ///

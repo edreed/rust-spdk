@@ -13,8 +13,8 @@ use std::{
 use spdk::{
     bdev::{
         self, AsRawBDev, BDev, BDevOps, ClaimType, Descriptor, EventHandler, EventType, Examiner,
-        IoChannel, IoError, IoRequest, IoResult, IoType, MallocBuilder, ModuleInstance, ModuleOps,
-        Owned,
+        IoChannel, IoChannelOps, IoError, IoRequest, IoResult, IoType, MallocBuilder,
+        ModuleInstance, ModuleOps, Owned,
     },
     dma::{self},
     errors::{EINVAL, ENODEV, ENOTSUP},
@@ -151,6 +151,8 @@ impl ModuleOps for PassthruRsModule {
 struct PassthruRsChannel {
     ch: IoChannel,
 }
+
+impl IoChannelOps for PassthruRsChannel {}
 
 /// Implements the PassthruRs block device.
 ///

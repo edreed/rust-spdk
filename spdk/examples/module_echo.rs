@@ -11,7 +11,7 @@ use std::{
 use futures::future::join;
 use spdk::{
     accel::Accelerator,
-    bdev::{BDev, BDevOps, IoRequest, IoType, ModuleOps, Owned},
+    bdev::{BDev, BDevOps, IoChannelOps, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::{ENOTSUP, Errno},
     log::{debug, info, notice},
@@ -24,9 +24,12 @@ use spdk_log::register_component;
 
 register_component!(bdev_echo);
 
+/// Implements the Echo block device per-thread I/O channel context.
 struct EchoChannel {
     accel: Accelerator,
 }
+
+impl IoChannelOps for EchoChannel {}
 
 /// Implements the Echo block device.
 #[derive(Default)]

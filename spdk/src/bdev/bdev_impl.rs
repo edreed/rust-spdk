@@ -19,8 +19,8 @@ use spdk_sys::{
 use crate::{
     Result, Uuid,
     bdev::{
-        AsRawBDev, BDev, DifCheckFlag, DifPiFormat, DifType, IoChannel, IoError, IoType, Owned,
-        OwnedOps,
+        AsRawBDev, BDev, DifCheckFlag, DifPiFormat, DifType, IoChannel, IoChannelOps, IoError,
+        IoType, Owned, OwnedOps,
     },
     errors::{ENOMEM, Errno},
     thread::{self, Promise, Promissory},
@@ -34,7 +34,7 @@ use super::{
 /// A trait for implementing the BDev operations.
 pub trait BDevOps: Send + Sync {
     /// The per-I/O channel context type for the BDev.
-    type ChannelContext;
+    type ChannelContext: IoChannelOps;
 
     /// The per-I/O context type for the BDev.
     type IoContext: Default;
