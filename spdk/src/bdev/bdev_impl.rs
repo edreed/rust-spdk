@@ -130,7 +130,7 @@ where
     ///
     /// The caller must ensure that the `spdk_bdev` pointer is valid and points to a `BDevImpl<T>`
     /// instance. This function does not perform any validation on the pointer.
-    pub unsafe fn from_raw<'a>(bdev: *mut spdk_bdev) -> &'a BDevImpl<T> {
+    unsafe fn from_raw<'a>(bdev: *mut spdk_bdev) -> &'a BDevImpl<T> {
         unsafe { &*bdev.byte_sub(offset_of!(BDevImpl<T>, bdev)).cast() }
     }
 
@@ -140,7 +140,7 @@ where
     /// # Panics
     ///
     /// This method panics if called from a thread other than the SPDK application thread.
-    pub async fn register(&mut self) -> Result<()> {
+    async fn register(&mut self) -> Result<()> {
         assert!(
             thread::is_application(),
             "register must be called from the application thread"
@@ -164,35 +164,9 @@ where
         Ok(())
     }
 
-    /// Unregisters the BDev from the SPDK subsystem. This function must be called from the SPDK
-    /// application thread.
-    pub async fn unregister(self: Box<Self>) -> Result<()> {
-        let bdev_ptr = self.into_bdev_ptr();
-
-        Promise::new()
-            .request(move |p| {
-                let (cb_fn, cb_arg) = Promissory::callback_with_status(p);
-
-                unsafe {
-                    spdk_bdev_unregister(bdev_ptr, Some(cb_fn), cb_arg.cast_mut() as *mut _);
-                }
-
-                Poll::Pending
-            })
-            .await
-    }
-
     /// Consumes the boxed instance and returns a [`BDev<Owned>`] instance that owns the BDev.
-    pub fn into_owned(self: Box<Self>) -> BDev<Owned> {
+    fn into_owned(self: Box<Self>) -> BDev<Owned> {
         BDev::new(OwnedImpl::new(self)).into_owned()
-    }
-
-    /// Consumes the boxed BDev instance and returns a raw pointer to the BDev.
-    ///
-    /// After calling this function, the caller is responsible for managing the memory previously
-    /// owned by the boxed BDev instance.
-    fn into_bdev_ptr(self: Box<Self>) -> *mut spdk_bdev {
-        addr_of_mut!(Box::leak(self).bdev)
     }
 
     /// Constructs a boxed BDev instance from a raw pointer to the BDev.
@@ -223,7 +197,7 @@ where
     unsafe extern "C" fn destruct(ctx: *mut c_void) -> i32 {
         let destruct_fut = async move {
             // SAFETY: The `ctx` pointer is from the `spdk_bdev`'s `ctxt` field which is
-            // initialized to point to this instance's `ctx` field.
+            // initialized to point to this `BDevImpl<T>` instance's `ctx` field.
             let mut this = unsafe { Self::from_ctx_ptr(ctx as *mut T) };
 
             let rc = match this.ctx.destruct().await {
