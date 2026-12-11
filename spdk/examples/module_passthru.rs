@@ -12,9 +12,9 @@ use std::{
 
 use spdk::{
     bdev::{
-        self, AsRawBDev, BDev, BDevImpl, BDevOps, ClaimType, Descriptor, EventHandler, EventType,
-        Examiner, IoChannel, IoChannelImpl, IoError, IoRequest, IoResult, IoType, MallocBuilder,
-        ModuleInstance, ModuleOps, Owned,
+        self, AsRawBDev, BDev, BDevOps, ClaimType, Descriptor, EventHandler, EventType, Examiner,
+        IoChannel, IoError, IoRequest, IoResult, IoType, MallocBuilder, ModuleInstance, ModuleOps,
+        Owned,
     },
     dma::{self},
     errors::{EINVAL, ENODEV, ENOTSUP},
@@ -191,13 +191,13 @@ impl BDevOps for PassthruRs<'_> {
         })
     }
 
-    async fn handle_io<'io>(
-        this: &'io BDevImpl<Self>,
-        channel: &'io IoChannelImpl<Self::ChannelContext>,
-        io: &'io mut IoRequest<Self::IoContext>,
+    async fn handle_io(
+        &self,
+        channel: &Self::ChannelContext,
+        io: &mut IoRequest<Self::IoContext>,
     ) -> IoResult<()> {
-        let base_desc = this.ctx().desc();
-        let base_ch = &channel.ctx().ch;
+        let base_desc = self.desc();
+        let base_ch = &channel.ch;
 
         match io.io_type() {
             IoType::Read => {

@@ -11,7 +11,7 @@ use std::{
 use futures::future::join;
 use spdk::{
     accel::Accelerator,
-    bdev::{BDev, BDevImpl, BDevOps, IoChannelImpl, IoRequest, IoType, ModuleOps, Owned},
+    bdev::{BDev, BDevOps, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::{ENOTSUP, Errno},
     log::{debug, info, notice},
@@ -47,11 +47,7 @@ unsafe impl Sync for Echo<'_> {}
 
 impl<'io> Echo<'io> {
     // The `reader `condition variable releases the lock during the await.
-    async fn do_read(
-        &self,
-        channel: &IoChannelImpl<EchoChannel>,
-        io: &mut IoRequest<()>,
-    ) -> spdk::Result<()> {
+    async fn do_read(&self, channel: &EchoChannel, io: &mut IoRequest<()>) -> spdk::Result<()> {
         let offset_blocks = io.offset_blocks();
         let dst_buf = io.buffers_mut();
 
@@ -89,11 +85,7 @@ impl<'io> Echo<'io> {
             src_buf[0].len()
         );
 
-        channel
-            .ctx()
-            .accel
-            .copy(&mut dst_buf[0], &src_buf[0])
-            .await?;
+        channel.accel.copy(&mut dst_buf[0], &src_buf[0]).await?;
 
         self.writer.notify_one();
 
@@ -103,7 +95,7 @@ impl<'io> Echo<'io> {
     // The `writer `condition variable releases the lock during the await.
     async fn do_write(
         &self,
-        _channel: &IoChannelImpl<EchoChannel>,
+        _channel: &EchoChannel,
         io: &'io mut IoRequest<()>,
     ) -> spdk::Result<()> {
         debug!(
@@ -167,18 +159,18 @@ impl BDevOps for Echo<'_> {
         })
     }
 
-    async fn handle_io<'io>(
-        this: &'io BDevImpl<Self>,
-        channel: &'io IoChannelImpl<Self::ChannelContext>,
-        io: &'io mut IoRequest<Self::IoContext>,
+    async fn handle_io<'a, 'b>(
+        &self,
+        channel: &'a Self::ChannelContext,
+        io: &'b mut IoRequest<Self::IoContext>,
     ) -> spdk::Result<()> {
         // SAFETY: We "extend" the lifetime parameter of the `Echo` structure to match the I/O
         // lifetime since this is its intended purpose.
-        let this = unsafe { transmute::<&BDevImpl<Echo<'_>>, &BDevImpl<Echo<'io>>>(this) };
+        let this = unsafe { transmute::<&Echo<'_>, &Echo<'b>>(self) };
 
         match io.io_type() {
-            IoType::Read => this.ctx().do_read(channel, io).await,
-            IoType::Write => this.ctx().do_write(channel, io).await,
+            IoType::Read => this.do_read(channel, io).await,
+            IoType::Write => this.do_write(channel, io).await,
             _ => Err(ENOTSUP),
         }
     }

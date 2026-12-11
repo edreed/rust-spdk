@@ -136,9 +136,8 @@ mod bdev_module {
     mod io_request;
     mod module;
 
-    pub use bdev_impl::{BDevImpl, BDevOps, Builder as BDevImplBuilder};
+    pub use bdev_impl::{BDevOps, Builder as BDevBuilder};
     pub use claim::ClaimType;
-    pub use io_channel_impl::IoChannelImpl;
     pub use io_request::IoRequest;
     pub use module::{Examiner, Module, ModuleInstance, ModuleOps};
 }

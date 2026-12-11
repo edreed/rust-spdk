@@ -6,7 +6,7 @@ use std::{
     mem::{self, ManuallyDrop, MaybeUninit, offset_of, size_of, transmute},
     os::raw::{c_int, c_void},
     pin::Pin,
-    ptr::{self, addr_of, addr_of_mut, drop_in_place},
+    ptr::{self, NonNull, addr_of, addr_of_mut, drop_in_place},
     task::Poll,
 };
 
@@ -18,13 +18,18 @@ use spdk_sys::{
 
 use crate::{
     Result, Uuid,
-    bdev::{AsRawBDev, BDev, DifCheckFlag, DifPiFormat, DifType, IoError, IoType, Owned, OwnedOps},
-    errors::Errno,
+    bdev::{
+        AsRawBDev, BDev, DifCheckFlag, DifPiFormat, DifType, IoChannel, IoError, IoType, Owned,
+        OwnedOps,
+    },
+    errors::{ENOMEM, Errno},
     thread::{self, Promise, Promissory},
     to_result,
 };
 
-use super::{IoChannelImpl, IoRequest, Module, ModuleOps, io_request::IoRequestCtx};
+use super::{
+    IoRequest, Module, ModuleOps, io_channel_impl::IoChannelImpl, io_request::IoRequestCtx,
+};
 
 /// A trait for implementing the BDev operations.
 pub trait BDevOps: Send + Sync {
@@ -51,8 +56,10 @@ pub trait BDevOps: Send + Sync {
     ///
     /// The default implementation returns a per-thread I/O channel for the BDev. Implementations
     /// may override this method to provide different behavior.
-    fn get_io_channel(&self) -> Result<IoChannelImpl<Self::ChannelContext>> {
-        IoChannelImpl::from_raw(unsafe { spdk_get_io_channel(self as *const _ as *mut _) })
+    fn get_io_channel(&self) -> Result<IoChannel> {
+        NonNull::new(unsafe { spdk_get_io_channel(self as *const _ as *mut _) })
+            .map(IoChannel)
+            .ok_or(ENOMEM)
     }
 
     /// Creates a new I/O channel for the BDev.
@@ -64,10 +71,10 @@ pub trait BDevOps: Send + Sync {
     }
 
     /// Handles an I/O request to the BDev.
-    fn handle_io<'io>(
-        this: &'io BDevImpl<Self>,
-        channel: &'io IoChannelImpl<Self::ChannelContext>,
-        io: &'io mut IoRequest<Self::IoContext>,
+    fn handle_io(
+        &self,
+        channel: &Self::ChannelContext,
+        io: &mut IoRequest<Self::IoContext>,
     ) -> impl Future<Output = std::result::Result<(), Self::IoError>>
     where
         Self: Sized;
@@ -95,10 +102,10 @@ where
         unimplemented!("new_io_channel called on uninitialized value");
     }
 
-    async fn handle_io<'io>(
-        _this: &'io BDevImpl<Self>,
-        _channel: &'io IoChannelImpl<Self::ChannelContext>,
-        _io: &'io mut IoRequest<Self::IoContext>,
+    async fn handle_io(
+        &self,
+        _channel: &Self::ChannelContext,
+        _io: &mut IoRequest<Self::IoContext>,
     ) -> Result<()> {
         unimplemented!("handle_io called on uninitialized value");
     }
@@ -109,7 +116,7 @@ where
 /// The type parameter `T` is a user-defined type that provides the BDev I/O request processing
 /// implementation.
 #[repr(C)]
-pub struct BDevImpl<T>
+struct BDevImpl<T>
 where
     T: BDevOps,
 {
@@ -179,18 +186,8 @@ where
     }
 
     /// Returns a reference to the BDev context.
-    pub fn ctx(&self) -> &T {
+    fn ctx(&self) -> &T {
         &self.ctx
-    }
-
-    /// Returns a mutable reference to the BDev context.
-    pub fn ctx_mut(&mut self) -> &mut T {
-        &mut self.ctx
-    }
-
-    /// Returns the name of the BDev.
-    pub fn name(&self) -> &'static CStr {
-        unsafe { CStr::from_ptr(self.bdev.name) }
     }
 
     /// Destroys the BDev instance.
@@ -273,7 +270,7 @@ where
 
         let submit_fut = async move {
             let this = unsafe { Self::from_raw(io.raw_bdev()) };
-            let res = T::handle_io(this, &io_channel, &mut io).await;
+            let res = this.ctx().handle_io(io_channel.ctx(), &mut io).await;
 
             // SAFETY: The I/O is completed on the submission thread.
             unsafe { io.complete(res.map_err(Into::into)) };
@@ -288,7 +285,7 @@ where
         let this = unsafe { &mut *ctx.cast::<T>() };
 
         this.get_io_channel()
-            .map_or(ptr::null_mut(), |channel| channel.into_raw())
+            .map_or(ptr::null_mut(), IoChannel::into_raw)
     }
 
     fn vtable() -> &'static spdk_bdev_fn_table {
@@ -319,7 +316,7 @@ where
     }
 }
 
-/// A builder used to create a new instance of a plug-in BDev based on [`BDevImpl`].
+/// A builder used to create a new instance of a plug-in BDev.
 ///
 /// Create a new instance by calling the [`new_bdev_builder()`] method of the [`Module`] managing
 /// the plug-in BDev.
