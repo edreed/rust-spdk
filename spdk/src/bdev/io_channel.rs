@@ -9,6 +9,9 @@ use std::{
     task::Poll,
 };
 
+#[cfg(feature = "bdev-module")]
+use std::mem::ManuallyDrop;
+
 use spdk_sys::{
     SPDK_BDEV_ZONE_RESET, spdk_bdev_copy_blocks, spdk_bdev_flush, spdk_bdev_free_io, spdk_bdev_io,
     spdk_bdev_io_get_aio_status, spdk_bdev_io_get_status, spdk_bdev_io_status::*,
@@ -76,16 +79,22 @@ type IoPromissory<T> = Promissory<(), IoError, PhantomData<T>>;
 pub struct IoChannel(pub(crate) NonNull<spdk_io_channel>);
 
 impl IoChannel {
-    /// Returns the thread associated with this [`IoChannel`].
-    pub fn thread(&self) -> Thread<thread::OwnedBy<'_, Self>> {
-        // SAFETY: The thread associated with the I/O channel is guaranteed to be non-null and
-        // valid for the lifetime of the I/O channel.
-        unsafe { Thread::with_owner_from_raw(self, spdk_io_channel_get_thread(self.0.as_ptr())) }
+    /// Consumes this instance and returns the wrapped [`spdk_io_channel`] pointer.
+    #[cfg(feature = "bdev-module")]
+    pub(super) fn into_raw(self) -> *mut spdk_io_channel {
+        ManuallyDrop::new(self).0.as_ptr()
     }
 
     /// Returns a pointer to the underlying [`spdk_io_channel`] struct.
     fn as_ptr(&self) -> *mut spdk_io_channel {
         self.0.as_ptr()
+    }
+
+    /// Returns the thread associated with this [`IoChannel`].
+    pub fn thread(&self) -> Thread<thread::OwnedBy<'_, Self>> {
+        // SAFETY: The thread associated with the I/O channel is guaranteed to be non-null and
+        // valid for the lifetime of the I/O channel.
+        unsafe { Thread::with_owner_from_raw(self, spdk_io_channel_get_thread(self.0.as_ptr())) }
     }
 
     /// A callback invoked when an [`spdk_bdev_io`] structure is available to satisfy the request

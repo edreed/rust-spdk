@@ -5,7 +5,7 @@ use std::io::{Cursor, Write};
 
 use spdk::{
     accel::Accelerator,
-    bdev::{BDev, BDevImpl, BDevOps, IoChannelImpl, IoRequest, IoType, ModuleOps, Owned},
+    bdev::{BDev, BDevOps, IoRequest, IoType, ModuleOps, Owned},
     dma,
     errors::Errno,
     thread,
@@ -55,15 +55,15 @@ impl BDevOps for NullRs {
         })
     }
 
-    async fn handle_io<'io>(
-        _this: &'io BDevImpl<Self>,
-        channel: &'io IoChannelImpl<Self::ChannelContext>,
-        io: &'io mut IoRequest<Self::IoContext>,
+    async fn handle_io(
+        &self,
+        channel: &Self::ChannelContext,
+        io: &mut IoRequest<Self::IoContext>,
     ) -> spdk::Result<()> {
         if io.io_type() == IoType::Read {
             let dst = io.buffers_mut();
 
-            channel.ctx().accel.fill(&mut dst[0], 0).await?;
+            channel.accel.fill(&mut dst[0], 0).await?;
         }
 
         Ok(())
