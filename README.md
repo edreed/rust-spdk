@@ -232,6 +232,7 @@ implementations.
 
 ## Feature Flags
 
+- **`accel`** — Enables support for the Acceleration Framework.
 - **`bdev`** — Enables basic block device (BDev) support.
 - **`bdev-aio`** — Enables support for the Linux AIO BDev.
 - **`bdev-malloc`** — Enables support for the Malloc BDev.
