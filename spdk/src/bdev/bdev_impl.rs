@@ -86,8 +86,8 @@ impl<T> BDevOps for MaybeUninit<T>
 where
     T: BDevOps,
 {
-    type ChannelContext = ();
-    type IoContext = ();
+    type ChannelContext = <T as BDevOps>::ChannelContext;
+    type IoContext = <T as BDevOps>::IoContext;
     type IoError = Errno;
 
     async fn destruct(&mut self) -> Result<()> {

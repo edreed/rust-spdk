@@ -152,7 +152,7 @@ struct PassthruRsChannel {
     ch: IoChannel,
 }
 
-impl IoChannelOps for PassthruRsChannel {}
+unsafe impl IoChannelOps for PassthruRsChannel {}
 
 /// Implements the PassthruRs block device.
 ///

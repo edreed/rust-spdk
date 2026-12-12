@@ -29,7 +29,7 @@ struct EchoChannel {
     accel: Accelerator,
 }
 
-impl IoChannelOps for EchoChannel {}
+unsafe impl IoChannelOps for EchoChannel {}
 
 /// Implements the Echo block device.
 #[derive(Default)]
