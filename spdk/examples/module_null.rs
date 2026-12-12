@@ -40,8 +40,8 @@ impl NullRs {
 }
 
 impl BDevOps for NullRs {
-    type ChannelContext = NullRsChannel;
-    type IoContext = ();
+    type ChannelContext<'chan> = NullRsChannel;
+    type IoContext<'io> = ();
     type IoError = Errno;
 
     async fn destruct(&mut self) -> spdk::Result<()> {
@@ -52,7 +52,7 @@ impl BDevOps for NullRs {
         matches!(io_type, IoType::Read | IoType::Write)
     }
 
-    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext> {
+    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext<'_>> {
         Ok(Self::ChannelContext {
             accel: Accelerator::get()?,
         })
@@ -60,8 +60,8 @@ impl BDevOps for NullRs {
 
     async fn handle_io(
         &self,
-        channel: &Self::ChannelContext,
-        io: &mut IoRequest<Self::IoContext>,
+        channel: &Self::ChannelContext<'_>,
+        io: &mut IoRequest<Self::IoContext<'_>>,
     ) -> spdk::Result<()> {
         if io.io_type() == IoType::Read {
             let dst = io.buffers_mut();
@@ -79,7 +79,7 @@ impl BDevOps for NullRs {
 struct NullRsModule;
 
 impl ModuleOps for NullRsModule {
-    type BDev<'bdev> = NullRs;
+    type BDev<'bdev, 'chan, 'io> = NullRs;
 }
 
 /// A program that creates and writes to the NullRs block device.

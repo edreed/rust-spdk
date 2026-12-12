@@ -34,10 +34,10 @@ use super::{
 /// A trait for implementing the BDev operations.
 pub trait BDevOps: Send + Sync {
     /// The per-I/O channel context type for the BDev.
-    type ChannelContext: IoChannelOps;
+    type ChannelContext<'chan>: IoChannelOps;
 
     /// The per-I/O context type for the BDev.
-    type IoContext: Default;
+    type IoContext<'io>: Default;
 
     /// The error type returned by the [`handle_io`] method.
     ///
@@ -63,18 +63,18 @@ pub trait BDevOps: Send + Sync {
     }
 
     /// Creates a new I/O channel for the BDev.
-    fn new_io_channel(&mut self) -> Result<Self::ChannelContext>;
+    fn new_io_channel(&mut self) -> Result<Self::ChannelContext<'_>>;
 
     /// Returns the size in bytes of the per-I/O context.
     fn get_io_context_size() -> usize {
-        size_of::<IoRequestCtx<Self::IoContext>>()
+        size_of::<IoRequestCtx<Self::IoContext<'_>>>()
     }
 
     /// Handles an I/O request to the BDev.
     fn handle_io(
         &self,
-        channel: &Self::ChannelContext,
-        io: &mut IoRequest<Self::IoContext>,
+        channel: &Self::ChannelContext<'_>,
+        io: &mut IoRequest<Self::IoContext<'_>>,
     ) -> impl Future<Output = std::result::Result<(), Self::IoError>>
     where
         Self: Sized;
@@ -86,8 +86,8 @@ impl<T> BDevOps for MaybeUninit<T>
 where
     T: BDevOps,
 {
-    type ChannelContext = <T as BDevOps>::ChannelContext;
-    type IoContext = <T as BDevOps>::IoContext;
+    type ChannelContext<'chan> = <T as BDevOps>::ChannelContext<'chan>;
+    type IoContext<'io> = <T as BDevOps>::IoContext<'io>;
     type IoError = Errno;
 
     async fn destruct(&mut self) -> Result<()> {
@@ -98,14 +98,14 @@ where
         unimplemented!("io_type_supported called on uninitialized value");
     }
 
-    fn new_io_channel(&mut self) -> Result<Self::ChannelContext> {
+    fn new_io_channel(&mut self) -> Result<Self::ChannelContext<'_>> {
         unimplemented!("new_io_channel called on uninitialized value");
     }
 
     async fn handle_io(
         &self,
-        _channel: &Self::ChannelContext,
-        _io: &mut IoRequest<Self::IoContext>,
+        _channel: &Self::ChannelContext<'_>,
+        _io: &mut IoRequest<Self::IoContext<'_>>,
     ) -> Result<()> {
         unimplemented!("handle_io called on uninitialized value");
     }
@@ -158,7 +158,7 @@ where
                 self.bdev.ctxt,
                 Some(Self::create_io_channel),
                 Some(Self::destroy_io_channel),
-                size_of::<T::ChannelContext>() as u32,
+                size_of::<T::ChannelContext<'_>>() as u32,
                 self.bdev.name,
             );
 
@@ -228,7 +228,7 @@ where
     /// Creates an I/O channel for the BDev.
     unsafe extern "C" fn create_io_channel(io_device: *mut c_void, ctx_buf: *mut c_void) -> c_int {
         let this = unsafe { &mut *io_device.cast::<T>() };
-        let ctx = ctx_buf as *mut T::ChannelContext;
+        let ctx = ctx_buf as *mut T::ChannelContext<'_>;
 
         match this.new_io_channel() {
             Ok(channel) => {
@@ -244,7 +244,7 @@ where
     /// Destroys an I/O channel for the BDev.
     unsafe extern "C" fn destroy_io_channel(_io_device: *mut c_void, ctx_buf: *mut c_void) {
         unsafe {
-            drop_in_place(ctx_buf as *mut T::ChannelContext);
+            drop_in_place(ctx_buf as *mut T::ChannelContext<'_>);
         }
     }
 

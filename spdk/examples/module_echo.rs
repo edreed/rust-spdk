@@ -144,8 +144,8 @@ impl<'io> Echo<'io> {
 }
 
 impl BDevOps for Echo<'_> {
-    type ChannelContext = EchoChannel;
-    type IoContext = ();
+    type ChannelContext<'chan> = EchoChannel;
+    type IoContext<'io> = ();
     type IoError = Errno;
 
     async fn destruct(&mut self) -> spdk::Result<()> {
@@ -156,7 +156,7 @@ impl BDevOps for Echo<'_> {
         matches!(io_type, IoType::Read | IoType::Write)
     }
 
-    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext> {
+    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext<'_>> {
         Ok(Self::ChannelContext {
             accel: Accelerator::get()?,
         })
@@ -164,8 +164,8 @@ impl BDevOps for Echo<'_> {
 
     async fn handle_io<'a, 'b>(
         &self,
-        channel: &'a Self::ChannelContext,
-        io: &'b mut IoRequest<Self::IoContext>,
+        channel: &'a Self::ChannelContext<'_>,
+        io: &'b mut IoRequest<Self::IoContext<'_>>,
     ) -> spdk::Result<()> {
         // SAFETY: We "extend" the lifetime parameter of the `Echo` structure to match the I/O
         // lifetime since this is its intended purpose.
@@ -185,7 +185,7 @@ impl BDevOps for Echo<'_> {
 struct EchoModule;
 
 impl ModuleOps for EchoModule {
-    type BDev<'io> = Echo<'io>;
+    type BDev<'bdev, 'chan, 'io> = Echo<'io>;
 
     async fn init(&self) {
         task::yield_now().await;

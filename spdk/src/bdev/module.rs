@@ -70,7 +70,7 @@ where
 /// A trait defining BDev module operations.
 pub trait ModuleOps: ModuleInstance<Self> + Default + 'static {
     /// The BDev type implemented by the module.
-    type BDev<'bdev>: BDevOps;
+    type BDev<'bdev, 'chan, 'io>: BDevOps;
 
     /// Initializes the module.
     fn init(&self) -> impl Future<Output = ()> {
@@ -114,11 +114,11 @@ pub trait ModuleOps: ModuleInstance<Self> + Default + 'static {
     }
 
     /// Creates a new [`BDevBuilder`] to build a new `BDev` instance managed by this module.
-    fn new_bdev_builder<'a, 'bdev>(
+    fn new_bdev_builder<'a, 'bdev, 'chan, 'io>(
         name: &'a CStr,
         block_size: u32,
         num_blocks: u64,
-    ) -> BDevBuilder<'a, Self::BDev<'bdev>, Self> {
+    ) -> BDevBuilder<'a, Self::BDev<'bdev, 'chan, 'io>, Self> {
         BDevBuilder::new(Self::instance(), name, block_size, num_blocks)
     }
 }

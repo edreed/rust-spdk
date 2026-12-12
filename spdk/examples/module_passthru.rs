@@ -131,7 +131,7 @@ impl PassthruRsModule {
 }
 
 impl ModuleOps for PassthruRsModule {
-    type BDev<'bdev> = PassthruRs<'bdev>;
+    type BDev<'bdev, 'chan, 'io> = PassthruRs<'bdev>;
 
     async fn examine_disk<'a>(&self, bdev: BDev<bdev::OwnedBy<'a, Examiner<Self>>>) {
         // The following delay works around a race condition with the lvol VBDev. It opens a
@@ -175,8 +175,8 @@ impl PassthruRs<'_> {
 }
 
 impl BDevOps for PassthruRs<'_> {
-    type ChannelContext = PassthruRsChannel;
-    type IoContext = ();
+    type ChannelContext<'chan> = PassthruRsChannel;
+    type IoContext<'io> = ();
     type IoError = IoError;
 
     async fn destruct(&mut self) -> spdk::Result<()> {
@@ -187,7 +187,7 @@ impl BDevOps for PassthruRs<'_> {
         self.desc().bdev().io_type_supported(io_type)
     }
 
-    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext> {
+    fn new_io_channel(&mut self) -> spdk::Result<Self::ChannelContext<'_>> {
         Ok(Self::ChannelContext {
             ch: self.desc().io_channel()?,
         })
@@ -195,8 +195,8 @@ impl BDevOps for PassthruRs<'_> {
 
     async fn handle_io(
         &self,
-        channel: &Self::ChannelContext,
-        io: &mut IoRequest<Self::IoContext>,
+        channel: &Self::ChannelContext<'_>,
+        io: &mut IoRequest<Self::IoContext<'_>>,
     ) -> IoResult<()> {
         let base_desc = self.desc();
         let base_ch = &channel.ch;
