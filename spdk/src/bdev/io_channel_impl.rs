@@ -13,7 +13,13 @@ use spdk_sys::{
 use crate::bdev::IoChannel;
 
 /// A trait for BDev I/O channel operations.
-pub trait IoChannelOps {
+///
+/// # Safety
+///
+/// This trait should be considered a marker trait to identify I/O channel context types for BDev
+/// implementations. It must not be used outside of this context, and its default implementations
+/// may not be overridden.
+pub unsafe trait IoChannelOps {
     /// Returns the I/O channel associated with this context.
     fn io_channel(&self) -> IoChannel {
         unsafe {
@@ -25,10 +31,10 @@ pub trait IoChannelOps {
 }
 
 /// A default implementation of `IoChannelOps` for the unit type `()`.
-impl IoChannelOps for () {}
+unsafe impl IoChannelOps for () {}
 
 /// A stub implementation of `IoChannelOps` for `MaybeUninit<T>`.
-impl<T> IoChannelOps for MaybeUninit<T>
+unsafe impl<T> IoChannelOps for MaybeUninit<T>
 where
     T: IoChannelOps,
 {
