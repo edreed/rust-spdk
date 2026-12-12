@@ -137,7 +137,7 @@ struct NullRsChannel {
     accel: Accelerator,
 }
 
-impl IoChannelOps for NullRsChannel {}
+unsafe impl IoChannelOps for NullRsChannel {}
 
 /// Implements the NullRs block device.
 ///
